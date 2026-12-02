@@ -103,7 +103,7 @@ Do not raise `HTTPException` in services—raise a domain exception from `servic
 | Login and register screens in Flutter | Sprint 4 |
 | Refresh tokens, password reset, email | **Do not build** |
 | Social login (Google, GitHub) | **Never Must** |
-| Login rate limiting | Sprint 6 security review (noted as a risk) |
+| Login rate limiting | Optional Sprint 7 security review (S7-06; noted as a risk) |
 
 ### Week-by-week map
 
@@ -203,7 +203,7 @@ Add `DATABASE_URL` to settings and create the engine, session factory, `Base`, a
 
 ### Hints
 
-- `pool_pre_ping=True` drops dead connections automatically—useful with Neon in Sprint 5.
+- `pool_pre_ping=True` drops dead connections automatically—useful with Neon in Sprint 6.
 
 ### Acceptance criteria
 
@@ -234,7 +234,7 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ### New here: database migrations
 
-A **migration** is a small, versioned script that changes the database schema: create a table, add a column, add an index. **Alembic** keeps these scripts in `alembic/versions/` and records in the database which one ran last (`alembic_version` table). Everyone runs `alembic upgrade head` to reach the same schema—on your laptop, in CI, and on Neon in Sprint 5.
+A **migration** is a small, versioned script that changes the database schema: create a table, add a column, add an index. **Alembic** keeps these scripts in `alembic/versions/` and records in the database which one ran last (`alembic_version` table). Everyone runs `alembic upgrade head` to reach the same schema—on your laptop, in CI, and on Neon in Sprint 6.
 
 **Autogenerate** compares your SQLAlchemy models with the database and drafts a migration for you. It is a draft: always read it before applying it.
 
@@ -376,7 +376,7 @@ conftest.py
   client fixture                  → TestClient with get_db overridden
 ```
 
-For tests it is fine to build tables with `Base.metadata.create_all()`. Migrations are checked separately in CI (S3-15) with `alembic upgrade head`.
+For tests it is fine to build tables with `Base.metadata.create_all()`. Migrations are checked separately in CI (S4-03) with `alembic upgrade head`.
 
 **Docs & tutorials:**
 
@@ -399,7 +399,7 @@ Create the test database and a `conftest.py` with `db` and `client` fixtures tha
 ### Stay in scope
 
 - Leave auth helper fixtures (registered user, auth headers) for S2-09.
-- Leave CI configuration for S3-15.
+- Leave CI configuration for S4-03.
 
 ### Hints
 
@@ -599,7 +599,7 @@ Implement `POST /api/auth/login` that checks the password and returns a signed a
 ### Stay in scope
 
 - Leave the `get_current_user` dependency and `/me` for S2-08.
-- Do not add refresh tokens or logout endpoints; logging out is the client forgetting its token (S4-04).
+- Do not add refresh tokens or logout endpoints; logging out is the client forgetting its token (S4-09).
 
 ### Hints
 
@@ -962,7 +962,7 @@ Update the README for Sprint 2 and write the Sprint 2 demo notes. Your deliverab
 
 ### Stay in scope
 
-- Leave the API reference for games to S3-17.
+- Leave the API reference for games to S4-05.
 
 ### Hints
 
@@ -1020,7 +1020,7 @@ Add `GET /health/ready` that runs `SELECT 1` and returns `200` with `{"status": 
 
 ### Stay in scope
 
-- Keep `/health` as the simple liveness check; Render uses it in S5-09.
+- Keep `/health` as the simple liveness check; Render uses it in S6-04.
 - Do not leak error messages or connection strings in the response.
 
 ### Hints
@@ -1075,7 +1075,7 @@ Write `app/scripts/seed.py` that creates demo users `alice` and `bob` if they do
 
 ### Stay in scope
 
-- Leave demo games for later; S3 tests and the S3-17 demo create games through the API.
+- Leave demo games for later; S3 tests and the S4-05 demo create games through the API.
 
 ### Hints
 

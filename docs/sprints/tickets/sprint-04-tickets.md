@@ -1,37 +1,36 @@
-# Sprint 4 tickets — Flutter game client (Milestone 2)
+# Sprint 4 tickets — Milestone 1 and app login
 
 Backlog for Sprint 4 ([index](../README.md)). Copy tickets into your issue tracker if you like; keep the IDs (`S4-01`, …) in branch and PR titles.
 
 ## Your task for Sprint 4
 
-The back room of the cafe is finished: the membership desk works, the tables are set, and the referee knows every rule. But guests still have to shout their moves through a hatch (Bruno and `/docs`). Sprint 4 builds the **front room**—the Flutter app where players sign in, open or join a table, see the board, tap a cell, and read the **scorebook** on the wall.
+The game tables are set and the referee knows every rule. Before the doors open, the back room needs its last fittings: a **scorebook on the wall** (player history and stats), one clear way for the referee to say "no" (a consistent **error format**), an **inspector** who checks everything on every change (CI), and a written **house manual** (the API reference). Then the cafe starts building its **front room**: in the Flutter app, members can sign up, sign in, and stay signed in.
 
-This sprint gets **three weeks**. Week 1 is about **accounts in the app**: data models, error handling, storing the JWT, an interceptor that adds it to every request, and login and register screens. Week 2 is about **playing**: the home screen to create or join a game, a game provider, the board widget, submitting moves, and **polling** so each client sees the other's moves. Week 3 is about **polish and proof**: a clear status banner, loading and error states, the history and stats screen, tests, and the two-client demo.
-
-At the end you reach **Milestone 2**: a working Tic-Tac-Toe game where two clients—for example the Android emulator and a Windows or Chrome window—play the same session against the locally running backend.
+Week 1 finishes the backend and reaches **Milestone 1**: a working REST API with server-side game logic, PostgreSQL, and automated tests running in CI. Week 2 starts the Flutter client's **accounts** layer: data models, error handling, storing the JWT, an interceptor that adds it to every request, and login and register screens.
 
 ```text
-LoginScreen / RegisterScreen ─► AuthProvider ─► AuthRepository ─┐
-HomeScreen (create / join)  ─► GameRepository ──────────────────┤
-GameScreen + BoardWidget    ─► GameProvider (Timer every 2 s) ─► GameRepository ─┼─► ApiClient (Dio + AuthInterceptor) ─► FastAPI
-HistoryScreen               ─► HistoryProvider ─► HistoryRepository ─┘
-TokenStorage (shared_preferences) ◄── AuthProvider, AuthInterceptor
+Week 1 (backend, Milestone 1)                          Week 2 (Flutter accounts)
+──────────────────────────────                         ─────────────────────────
+GET /api/players/{id}/history  ─► stats                LoginScreen / RegisterScreen ─► AuthProvider ─► AuthRepository
+DomainError ─► global handler ─► {"detail","code"}                                          │
+GitHub Actions: postgres:16 + alembic + pytest         TokenStorage (shared_preferences) ◄──┤
+Bruno collection, docs/api.md                          ApiClient (Dio + AuthInterceptor) ─► FastAPI
 ```
 
 **Teaching rules:**
 
+- **Every error has the same shape:** `{"detail": "...", "code": "..."}`. The Flutter app maps `code` to user text in one place (`lib/api/api_exception.dart`).
+- **History is read from the same tables.** No new table is needed for stats.
+- **CI is the referee for your code:** a red build on `main` is fixed before anything else.
 - **Widgets never call Dio or repositories directly.** They read state from a provider and call provider methods.
-- **The board on screen is always the server's board.** Do not draw an X before the server confirms the move; disable the board while a move is being sent instead.
 - **One `Dio` instance** (inside `ApiClient`) is shared by all repositories, so the interceptor applies everywhere.
-- **Every `Timer` is cancelled** when the game ends or the screen closes. A forgotten timer keeps polling forever.
-- **Error messages come from the server's `code`** and are mapped to user text in one place (`lib/api/api_exception.dart`).
 
 ### Prerequisites from Sprint 3
 
-- All game endpoints work: create, join, view, move, move history, player history.
-- Errors use `{"detail": ..., "code": ...}` with the codes listed in `docs/api.md`.
-- `GET /api/auth/me` returns the user's `id`, which the history endpoint needs.
-- CI is green; the Bruno collection (or `/docs`) can play a full game.
+- Create, join, view, move, and move history endpoints work, with the `404` rule for other users' games.
+- `services/errors.py` has one exception class per refusal, each with a `code`.
+- Game flow and rule violation tests pass with `pytest`.
+- `docs/demos/sprint-03.md` describes a full game in `/docs`.
 - The Flutter app from Sprint 1 runs and shows "API: ok" on at least one target.
 
 If those are missing, finish [Sprint 3 tickets](sprint-03-tickets.md) first.
@@ -40,50 +39,54 @@ If those are missing, finish [Sprint 3 tickets](sprint-03-tickets.md) first.
 
 When you finish Sprint 4, you should be able to demo:
 
-1. On the Android emulator, register `alice` and land on the home screen. Close and reopen the app: still logged in.
-2. On a second client (Windows or Chrome), log in as `bob`.
-3. Alice taps **New game** and sees "Waiting for opponent" with the game code.
-4. Bob types the code and taps **Join**; both screens show the board within about 2 seconds, and Alice's banner says "Your turn".
-5. They take turns by tapping cells. Tapping when it is not your turn does nothing; each move appears on the other screen within about 2 seconds.
-6. When the game ends, both banners show the result ("You won!", "You lost", or "Draw") and polling stops.
-7. Both players open **History** and see the finished game and updated stats.
-8. Stopping the backend shows a clear error with a Retry button instead of a crash. `flutter test` passes.
+1. After a finished game, `GET /api/players/{id}/history` shows the game from each player's point of view and their win, loss, and draw totals.
+2. Every refused request returns `{"detail": ..., "code": ...}`: a wrong password gives `401` `invalid_credentials`, a wrong-turn move gives `409` `not_your_turn`.
+3. A push to GitHub runs migrations and all tests in GitHub Actions, and the run is green.
+4. The Milestone 1 demo in `docs/demos/sprint-04-milestone-1.md` plays a full game top to bottom (with Bruno, or `/docs` if you skipped S4-04).
+5. On the Android emulator, register `alice` and land on the home screen showing "Logged in as alice". Close and reopen the app: still logged in.
+6. Log out returns to the login screen; logging in with a wrong password shows the server's error message.
+7. `flutter test` passes (models, API errors, token storage).
 
-That demo unlocks Sprint 5 (containers and first cloud deploy).
+That demo unlocks Sprint 5 (containers and the Flutter game client).
 
-**Suggested demo flow:** start database and API → emulator: register alice → Windows/Chrome: log in bob → alice: New game → bob: Join with code → play to a win → both: History → stop API → see error → restart API → Retry.
+**Suggested demo flow:** run the Milestone 1 demo (register → log in → create → join → wrong-turn 409 → play to a win → history and stats) → show the green CI run on GitHub → emulator: register alice → restart app (still logged in) → log out → wrong password → log in.
 
 ### New tools & technologies
 
 | Tool / technology | Role in this sprint |
 | ----------------- | ------------------- |
+| **FastAPI exception handlers** | One place that turns domain errors into JSON responses |
+| **GitHub Actions** | Runs migrations and pytest on every push and PR |
+| **Bruno** (or Postman) | Saved API requests for manual testing and demos |
 | **Dio interceptors** | Add `Authorization: Bearer` to requests; react to `401` |
 | **shared_preferences** | Persist the JWT between app launches |
-| **Provider (`ChangeNotifierProvider`, `MultiProvider`)** | Auth, game, and history state |
-| **Flutter `Form` and `TextFormField`** | Login, register, and join inputs with validation |
-| **`GridView`** | The 3×3 board |
-| **`dart:async` `Timer`** | Polling the game state |
-| **`AppLifecycleListener`** | Pausing polling when the app goes to the background |
-| **flutter_test + mocktail** | Widget tests and provider tests with fake repositories |
+| **Provider (`ChangeNotifierProvider`, `MultiProvider`)** | Auth state |
+| **Flutter `Form` and `TextFormField`** | Login and register inputs with validation |
 
-*(Carried forward: Flutter, Dart, Material 3, Dio, Provider, the backend from Sprints 1–3.)* See also the matching section in the [sprint index](../README.md).
+*(Carried forward: FastAPI, SQLAlchemy 2, Alembic, pytest, Flutter, Dart, Material 3, Dio, Provider.)* See also the matching section in the [sprint index](../README.md).
 
 ### What you will learn
 
+- Build a read model (history and stats) from existing tables
+- Design REST errors with status codes and machine-readable error codes
+- Run tests automatically in CI with a PostgreSQL service container
+- Document an API you actually built
 - Structure a Flutter app in layers: screens, providers, repositories, API client
 - Parse JSON into Dart model classes
 - Keep a user logged in with a stored token and an HTTP interceptor
-- Build validated forms and reusable widgets
-- Poll a server safely with timers and lifecycle awareness
-- Show loading, empty, and error states instead of blank screens
-- Test widgets and providers without a running backend
 
-### Flutter layered architecture
+### Architecture this sprint
 
 ```text
-lib/screens/*.dart, lib/widgets/*.dart
-   → lib/providers/{auth,game,history}_provider.dart
-      → lib/repositories/{auth,game,history}_repository.dart
+Backend (week 1)
+api/players.py → services/history.py → repositories/game.py
+app/main.py: @app.exception_handler(DomainError) → {"detail", "code"}
+.github/workflows/backend-ci.yml, api-collection/, docs/api.md
+
+Flutter (week 2)
+lib/screens/{login,register}_screen.dart, lib/screens/auth_gate.dart
+   → lib/providers/auth_provider.dart
+      → lib/repositories/auth_repository.dart
          → lib/api/api_client.dart (+ auth_interceptor.dart, api_exception.dart)
 lib/models/{user,game,move,player_history}.dart   (plain data + fromJson)
 lib/storage/token_storage.dart                    (shared_preferences)
@@ -91,60 +94,48 @@ lib/storage/token_storage.dart                    (shared_preferences)
 
 | Put this here | Not here |
 | ------------- | -------- |
+| Status codes and error JSON | `app/main.py` handler, not every route |
 | `Dio` calls, URL paths, JSON → model | `repositories/` |
 | Turning `DioException` into `ApiException` | `api/` |
-| State (`isLoading`, `game`, `error`), timers, "can I tap now?" | `providers/` |
+| Auth state (`status`, `isBusy`, `errorMessage`) | `providers/` |
 | Layout, taps, snack bars, navigation | `screens/`, `widgets/` |
-| Field definitions and `fromJson` | `models/` |
 
 Do not put `Dio` or URLs in a screen. Do not put `BuildContext` or widgets in a provider.
-
-### Polling without pain
-
-| Rule | Why |
-| ---- | --- |
-| Poll every 2 seconds only while the game screen is open | Saves battery and server requests |
-| Skip a tick if the previous request has not finished | Avoids overlapping requests and out-of-order updates |
-| Ignore poll results while a move is being submitted | The move response is newer |
-| Stop when `status == "finished"` | Nothing will change anymore |
-| Pause when the app goes to the background; refresh on resume | The OS may freeze timers anyway |
 
 ### Out of scope (intentionally later)
 
 | Topic | When it arrives |
 | ----- | --------------- |
-| Containerized backend | Sprint 5 |
-| Settings screen (API URL override, theme) | Sprint 5 (S5-04, S5-05) |
-| Build-time API URL with `--dart-define` | Sprint 6 (S6-01) |
-| Slow cloud cold starts and timeouts | Sprint 6 (S6-02) |
-| Release APK and Windows build | Sprint 6 (S6-03, S6-04) |
-| Leaderboard screen | Stretch S6-S3 |
-| WebSockets | Stretch spike S4-S3 |
-| Encrypted token storage (`flutter_secure_storage`) | **Never Must** (trade-off documented in S6-06) |
-| Animations, sounds, custom game art | **Never Must** |
+| Containerized backend | Sprint 5 (S5-01 … S5-03) |
+| Create, join, board, moves, polling, history screen in the app | Sprint 5 |
+| Settings screen (API URL override, theme) | Sprint 6 (S6-06, S6-07) |
+| Cloud deployment | Sprint 6 |
+| Build-time API URL, release builds | Optional Sprint 7 (S7-01, S7-03, S7-04) |
+| Leaderboard screen | Stretch S7-S3 (optional Sprint 7) |
+| Encrypted token storage (`flutter_secure_storage`) | **Never Must** (trade-off documented in S6-12) |
 
 ### Week-by-week map
 
 | Week  | Focus | Ticket IDs | Checkpoint |
 | ----- | ----- | ---------- | ---------- |
-| **1** | Models, errors, token storage, auth, login and register | S4-01 … S4-06 | Register and log in on the emulator; still logged in after restart; logout works |
-| **2** | Create and join, game provider, board, moves, polling | S4-07 … S4-12 | Two clients play a full game against the local backend |
-| **3** | Status banner, UI states, history, tests, demo | S4-13 … S4-17 | Milestone 2 demo including history; `flutter test` green |
+| **1** | History and stats, error format, CI, Bruno, API reference | S4-01 … S4-05 | **Milestone 1** demo runs; CI is green on GitHub |
+| **2** | Models, errors, token storage, auth, login and register, demo notes | S4-06 … S4-12 | Register and log in on the emulator; still logged in after restart; logout works |
 
 ### How the tickets fit together
 
 ```text
-Week 1                              Week 2                              Week 3
-────────                            ────────                            ────────
-S4-01 Data models                   S4-07 Game repository               S4-13 Game status banner
-S4-02 API errors                    S4-08 Home screen create and join   S4-14 Loading error and empty states
-S4-03 Token storage                 S4-09 Game provider                 S4-15 History and stats screen
-S4-04 Auth repository and provider  S4-10 Board widget                  S4-16 Widget and provider tests
-S4-05 Auth interceptor              S4-11 Game screen and moves         S4-17 Two-client demo write-up
-S4-06 Login and register screens    S4-12 Polling the game state
+Week 1                                   Week 2
+────────                                 ────────
+S4-01 Player history and stats API       S4-06 Data models
+S4-02 Consistent error responses         S4-07 API errors
+S4-03 Backend CI with GitHub Actions     S4-08 Token storage
+S4-04 Bruno API collection               S4-09 Auth repository and provider
+S4-05 API reference and Milestone 1 demo S4-10 Auth interceptor
+                                         S4-11 Login and register screens
+                                         S4-12 Sprint 4 demo notes
 ```
 
-Do **Must** tickets first (this sprint has no **Should** tickets), then **Stretch** if you have time.
+Do **Must** tickets first, then **Should** (S4-04), then **Stretch** if you have time.
 
 **How to read each ticket:** **New here** explains the concept and lists **Docs & tutorials**. **Your task** states the deliverable. **Instructions** walk through the work. **Stay in scope** keeps later work out of this ticket. **Commit** means create a new Git commit when the ticket is done (ticket ID in the message).
 
@@ -152,30 +143,23 @@ Do **Must** tickets first (this sprint has no **Should** tickets), then **Stretc
 
 | ID | Title | Week | Priority | Estimate |
 | -- | ----- | ---- | -------- | -------- |
-| [S4-01](#s4-01--data-models) | Data models | 1 | Must | M |
-| [S4-02](#s4-02--api-errors) | API errors | 1 | Must | S |
-| [S4-03](#s4-03--token-storage) | Token storage | 1 | Must | S |
-| [S4-04](#s4-04--auth-repository-and-provider) | Auth repository and provider | 1 | Must | M |
-| [S4-05](#s4-05--auth-interceptor) | Auth interceptor | 1 | Must | M |
-| [S4-06](#s4-06--login-and-register-screens) | Login and register screens | 1 | Must | M |
-| [S4-07](#s4-07--game-repository) | Game repository | 2 | Must | S |
-| [S4-08](#s4-08--home-screen-create-and-join) | Home screen create and join | 2 | Must | M |
-| [S4-09](#s4-09--game-provider) | Game provider | 2 | Must | M |
-| [S4-10](#s4-10--board-widget) | Board widget | 2 | Must | M |
-| [S4-11](#s4-11--game-screen-and-moves) | Game screen and moves | 2 | Must | M |
-| [S4-12](#s4-12--polling-the-game-state) | Polling the game state | 2 | Must | M |
-| [S4-13](#s4-13--game-status-banner) | Game status banner | 3 | Must | S |
-| [S4-14](#s4-14--loading-error-and-empty-states) | Loading error and empty states | 3 | Must | M |
-| [S4-15](#s4-15--history-and-stats-screen) | History and stats screen | 3 | Must | M |
-| [S4-16](#s4-16--widget-and-provider-tests) | Widget and provider tests | 3 | Must | M |
-| [S4-17](#s4-17--two-client-demo-write-up) | Two-client demo write-up | 3 | Must | S |
-| [S4-S1](#s4-s1--flutter-ci-job) | Flutter CI job | — | Stretch | S |
-| [S4-S2](#s4-s2--copy-and-share-game-code) | Copy and share game code | — | Stretch | S |
-| [S4-S3](#s4-s3--websockets-spike) | WebSockets spike | — | Stretch | L |
+| [S4-01](#s4-01--player-history-and-stats-api) | Player history and stats API | 1 | Must | M |
+| [S4-02](#s4-02--consistent-error-responses) | Consistent error responses | 1 | Must | M |
+| [S4-03](#s4-03--backend-ci-with-github-actions) | Backend CI with GitHub Actions | 1 | Must | M |
+| [S4-04](#s4-04--bruno-api-collection) | Bruno API collection | 1 | Should | M |
+| [S4-05](#s4-05--api-reference-and-milestone-1-demo) | API reference and Milestone 1 demo | 1 | Must | M |
+| [S4-06](#s4-06--data-models) | Data models | 2 | Must | M |
+| [S4-07](#s4-07--api-errors) | API errors | 2 | Must | S |
+| [S4-08](#s4-08--token-storage) | Token storage | 2 | Must | S |
+| [S4-09](#s4-09--auth-repository-and-provider) | Auth repository and provider | 2 | Must | M |
+| [S4-10](#s4-10--auth-interceptor) | Auth interceptor | 2 | Must | M |
+| [S4-11](#s4-11--login-and-register-screens) | Login and register screens | 2 | Must | M |
+| [S4-12](#s4-12--sprint-4-demo-notes) | Sprint 4 demo notes | 2 | Must | S |
+| [S4-S1](#s4-s1--leaderboard-api) | Leaderboard API | — | Stretch | M |
 
 ---
 
-## S4-01 — Data models
+## S4-01 — Player history and stats API
 
 | Field          | Value |
 | -------------- | ----- |
@@ -183,7 +167,330 @@ Do **Must** tickets first (this sprint has no **Should** tickets), then **Stretc
 | **Week**       | 1 |
 | **Priority**   | Must |
 | **Estimate**   | M |
-| **Depends on** | Sprint 3 complete |
+| **Depends on** | S3-11 |
+
+### New here: read models and aggregation
+
+The history screen in Sprint 4 needs a different shape than the game state: a list of finished games **from one player's point of view** ("you won against bob") plus totals. This is a **read model**—a response built for one screen. You compute it from the same tables; no new table is needed.
+
+```json
+{
+  "player": {"id": 1, "username": "alice"},
+  "stats": {"played": 5, "wins": 3, "losses": 1, "draws": 1},
+  "games": [
+    {"code": "K7Q2MD", "opponent": {"id": 2, "username": "bob"},
+     "your_symbol": "X", "outcome": "win", "finished_at": "..."}
+  ]
+}
+```
+
+Keep the "turn rows into stats" step a **pure function** (`summarize(games, user_id)`) so it is easy to unit test. Access rule: a user may read only **their own** history; another `player_id` returns `404`.
+
+**Docs & tutorials:**
+
+- [SQLAlchemy — ORM querying guide](https://docs.sqlalchemy.org/en/20/orm/queryguide/select.html) — `or_` filters and ordering
+- [SQLAlchemy — Relationship loading techniques](https://docs.sqlalchemy.org/en/20/orm/queryguide/relationships.html) — `selectinload` to avoid one query per game
+- [FastAPI — Query parameters](https://fastapi.tiangolo.com/tutorial/query-params/) — an optional `limit`
+
+### Your task
+
+Implement `GET /api/players/{player_id}/history` returning the caller's finished games and win/loss/draw stats. Your deliverable is the history endpoint the Sprint 4 history screen uses.
+
+### Instructions
+
+1. In `repositories/game.py`, add `list_finished_for_user(db, user_id, limit)` returning finished games where the user is X or O, newest `finished_at` first, with players loaded via `selectinload`.
+2. In `app/schemas/history.py`, add `PlayerStats`, `HistoryEntry` (`code`, `opponent`, `your_symbol`, `outcome` = `win`/`loss`/`draw`, `finished_at`), and `PlayerHistory`.
+3. Add `PlayerNotFoundError` (code `player_not_found`, status `404`) to `services/errors.py`. In `app/services/history.py`, add a pure `summarize(games, user_id) -> tuple[PlayerStats, list[HistoryEntry]]` and `get_history(db, player_id, user, limit=50) -> PlayerHistory` that raises `PlayerNotFoundError` when `player_id != user.id`.
+4. Create `app/api/players.py` with `router = APIRouter(prefix="/api/players", tags=["players"])` and `GET /{player_id}/history`. Register it in `main.py`.
+5. Add tests: after one win and one draw, Alice sees `played 2, wins 1, draws 1`; Bob sees `losses 1, draws 1`; Alice asking for Bob's id gets `404`; unfinished games are not listed.
+6. Check your work: call the endpoint in `/docs` for your user id from `/api/auth/me`.
+
+### Stay in scope
+
+- Leave the leaderboard (all players ranked) to stretch S4-S1.
+- Do not add a stats table; compute from `games`.
+
+### Hints
+
+- Without `selectinload`, listing 50 games triggers 100 extra queries for player names—watch the logs with `echo=True` once to see it.
+
+### Acceptance criteria
+
+- [ ] The endpoint returns only finished games where the caller played, newest first
+- [ ] Stats match the listed games
+- [ ] Asking for another player's history returns `404`
+- [ ] Stats computation is a pure function with a unit test
+
+### Suggested paths
+
+`backend/app/api/players.py`, `backend/app/services/history.py`, `backend/app/schemas/history.py`, `backend/app/repositories/game.py`, `backend/app/services/errors.py`, `backend/tests/test_history.py`
+
+### Commit
+
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-01` in the message, for example `S4-01: short summary`. Never commit `.env` or secrets.
+
+---
+
+## S4-02 — Consistent error responses
+
+| Field          | Value |
+| -------------- | ----- |
+| **Type**       | feature |
+| **Week**       | 1 |
+| **Priority**   | Must |
+| **Estimate**   | M |
+| **Depends on** | S4-01 |
+
+### New here: global exception handlers
+
+Right now each route catches domain errors and builds an `HTTPException`. That is repetitive, and it is easy to forget one. FastAPI lets you register an **exception handler**: one function that turns every `DomainError` into a JSON response. Routes become shorter, and every error has the same shape.
+
+```json
+{"detail": "It is not your turn.", "code": "not_your_turn"}
+```
+
+`detail` matches FastAPI's default shape (so `422` and `401` responses still look familiar); `code` is the stable, machine-readable part that the Flutter app switches on in S4-07. Never change a code once the client uses it.
+
+**Docs & tutorials:**
+
+- [FastAPI — Install custom exception handlers](https://fastapi.tiangolo.com/tutorial/handling-errors/#install-custom-exception-handlers) — `@app.exception_handler`
+- [RFC 9457 — Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457) — background on structured error bodies
+
+### Your task
+
+Add one exception handler for `DomainError`, remove the per-route `try`/`except` blocks, and document the error format. Your deliverable is a consistent error format across the API.
+
+### Instructions
+
+1. In `app/schemas/error.py`, define `ErrorResponse` (`detail: str`, `code: str`).
+2. In `app/main.py`, register `@app.exception_handler(DomainError)` that returns `JSONResponse(status_code=exc.status_code, content={"detail": exc.message, "code": exc.code})`. For `InvalidCredentialsError`, also add the `WWW-Authenticate: Bearer` header.
+3. Remove the `try`/`except` blocks from `api/auth.py`, `api/games.py`, `api/players.py`, and `api/deps.py`; let domain errors propagate.
+4. Add `responses={404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}}` to the game routes so `/docs` shows the error shape.
+5. Update S3-12's tests to assert `response.json()["code"]` for every `404` and `409`.
+6. Check your work: the full test suite passes, and an out-of-turn move in `/docs` shows the new body.
+
+### Stay in scope
+
+- Leave `422` validation errors in FastAPI's default format; the Flutter app treats them as "invalid input".
+- Do not expose stack traces or SQL errors in responses.
+
+### Hints
+
+- Search for `HTTPException` in `app/`; after this ticket it should appear only where no domain error fits.
+
+### Acceptance criteria
+
+- [ ] Every `DomainError` produces `{"detail": ..., "code": ...}` with the right status
+- [ ] Routers no longer catch domain errors themselves
+- [ ] Error codes are asserted in the rule violation tests
+- [ ] `/docs` shows `ErrorResponse` for game routes
+
+### Suggested paths
+
+`backend/app/main.py`, `backend/app/schemas/error.py`, `backend/app/api/games.py`, `backend/app/api/auth.py`, `backend/app/api/players.py`, `backend/app/api/deps.py`, `backend/tests/test_rule_violations.py`
+
+### Commit
+
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-02` in the message, for example `S4-02: short summary`. Never commit `.env` or secrets.
+
+---
+
+## S4-03 — Backend CI with GitHub Actions
+
+| Field          | Value |
+| -------------- | ----- |
+| **Type**       | chore |
+| **Week**       | 1 |
+| **Priority**   | Must |
+| **Estimate**   | M |
+| **Depends on** | S3-12 |
+
+### New here: continuous integration
+
+**Continuous integration (CI)** runs your tests automatically on every push and pull request, on a clean machine. It catches "works on my machine" problems—a missing package in `requirements.txt`, a migration that only works on your database—before they reach `main`.
+
+A **GitHub Actions workflow** is a YAML file in `.github/workflows/`. A **service container** starts PostgreSQL next to the job, so your tests run against a real database just like locally.
+
+```text
+push / PR → checkout → setup Python → pip install → create test DB → alembic upgrade head → pytest
+                         services: postgres:16
+```
+
+CI has no `.env` file; settings come from the workflow's `env:` block, and `JWT_SECRET` can be a throwaway test value.
+
+**Docs & tutorials:**
+
+- [GitHub Actions quickstart](https://docs.github.com/en/actions/writing-workflows/quickstart) — first workflow
+- [Building and testing Python](https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-python) — `setup-python`, pip cache
+- [Creating PostgreSQL service containers](https://docs.github.com/en/actions/use-cases-and-examples/using-containerized-services/creating-postgresql-service-containers) — the `services:` block
+
+### Your task
+
+Create `.github/workflows/backend-ci.yml` that runs migrations and the full pytest suite against PostgreSQL on every push and PR. Your deliverable is a green CI badge in the README.
+
+### Instructions
+
+1. Create the workflow with triggers `push` and `pull_request`, filtered to `paths: ["backend/**", ".github/workflows/backend-ci.yml"]`.
+2. Add a `postgres:16` service with `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB=tictactoe`, port `5432:5432`, and health check options.
+3. Set job `env`: `DATABASE_URL`, `TEST_DATABASE_URL` (database `tictactoe_test`), `JWT_SECRET`, `CORS_ORIGINS='["http://localhost:5000"]'`, `APP_ENV=test`. Use `defaults.run.working-directory: backend`.
+4. Steps: `actions/checkout`, `actions/setup-python` (3.12, `cache: pip`), `pip install -r requirements.txt`, create the test database with `psql` (`PGPASSWORD=... psql -h localhost -U ... -c "CREATE DATABASE tictactoe_test;"`), `alembic upgrade head`, `pytest -v`.
+5. Push, open the **Actions** tab, and fix failures until green. Add the status badge to the README.
+6. Check your work: break a test on a branch and open a PR; CI fails. Fix it; CI passes.
+
+### Stay in scope
+
+- Leave the Flutter CI job to stretch S5-S1.
+- Leave deployment from CI to Sprint 5 (stretch S6-S2).
+- Do not store real secrets in the workflow; the test `JWT_SECRET` is not used anywhere else.
+
+### Hints
+
+- If `alembic upgrade head` fails only in CI, a migration depends on something that exists only in your local database—fix the migration, not the CI.
+
+### Acceptance criteria
+
+- [ ] CI runs on push and PR for backend changes
+- [ ] CI applies all migrations to an empty database, then runs all tests
+- [ ] The README shows the CI status badge
+- [ ] No real secrets appear in the workflow file
+
+### Suggested paths
+
+`.github/workflows/backend-ci.yml`, `README.md`
+
+### Commit
+
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-03` in the message, for example `S4-03: short summary`. Never commit `.env` or secrets.
+
+---
+
+## S4-04 — Bruno API collection
+
+| Field          | Value |
+| -------------- | ----- |
+| **Type**       | chore |
+| **Week**       | 1 |
+| **Priority**   | Should |
+| **Estimate**   | M |
+| **Depends on** | S4-01 |
+
+### New here: API clients and environments
+
+**Bruno** (or Postman) saves HTTP requests so you can replay a whole flow with a few clicks. Bruno stores each request as a plain text `.bru` file, so the collection lives in Git next to the code. **Environments** hold variables such as `baseUrl`; you add a `cloud` environment in S6-05. Small **scripts** can copy values from one response into variables, for example saving Alice's token after login.
+
+```javascript
+// post-response script on "Login alice"
+bru.setVar("aliceToken", res.body.access_token);
+```
+
+**Docs & tutorials:**
+
+- [Bruno documentation](https://docs.usebruno.com/) — collections, environments, scripts
+- [Postman — Learning center](https://learning.postman.com/docs/) — the same ideas if you prefer Postman
+
+### Your task
+
+Create a Bruno collection in `api-collection/` that plays the full Milestone 1 demo with two users. Your deliverable is a collection anyone can run against their local API.
+
+### Instructions
+
+1. Create a collection in `api-collection/` with a `local` environment: `baseUrl = http://localhost:8000`, plus empty variables `aliceToken`, `bobToken`, `carolToken`, `gameCode`.
+2. Add requests in order: Health; Register alice, bob, carol; Login alice, bob, carol (save tokens with a script; login uses form-urlencoded body); Create game (save `gameCode`); Join as bob; Bob moves first (expect 409); a sequence of moves to an X win; Extra move (expect 409); Carol views game (expect 404); Move history; Alice history.
+3. Add simple assertions (`res.status`) to each request.
+4. Document how to open and run the collection in the README.
+5. Check your work: reset your database (`docker compose down -v`, start, `alembic upgrade head`), start the API, and run the whole collection; all assertions pass.
+
+### Stay in scope
+
+- Leave the `cloud` environment for S6-05.
+- Do not commit real passwords for real accounts; use demo passwords only.
+
+### Hints
+
+- Register requests fail with `409` on a second run; either reset the database first or accept `201 or 409` in their assertions.
+
+### Acceptance criteria
+
+- [ ] The collection is committed in `api-collection/`
+- [ ] Running it top to bottom reproduces the Milestone 1 demo
+- [ ] Tokens and the game code flow between requests through variables
+
+### Suggested paths
+
+`api-collection/`, `README.md`
+
+### Commit
+
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-04` in the message, for example `S4-04: short summary`. Never commit `.env` or secrets.
+
+---
+
+## S4-05 — API reference and Milestone 1 demo
+
+| Field          | Value |
+| -------------- | ----- |
+| **Type**       | docs |
+| **Week**       | 1 |
+| **Priority**   | Must |
+| **Estimate**   | M |
+| **Depends on** | S4-02, S4-03 |
+
+### New here: documenting an API you actually built
+
+Your Sprint 1 contract was a plan. Now the API exists, and some details changed (error codes, `your_symbol`, history shape). FastAPI's `/docs` is always accurate for **shapes**, but it does not explain **rules**: who may see a game, why `404` instead of `403`, what happens on a draw. A short hand-written reference explains those, and Sprint 4 builds the client from it.
+
+**Docs & tutorials:**
+
+- [FastAPI — Metadata and docs URLs](https://fastapi.tiangolo.com/tutorial/metadata/) — descriptions and tags in OpenAPI
+- [FastAPI — Path operation configuration](https://fastapi.tiangolo.com/tutorial/path-operation-configuration/) — `summary` and `description` per route
+
+### Your task
+
+Turn the API contract into an accurate API reference and write the Milestone 1 demo script. Your deliverable is `docs/api.md`, `docs/demos/sprint-03-milestone-1.md`, and route summaries in `/docs`.
+
+### Instructions
+
+1. Copy `docs/design/api-contract.md` to `docs/api.md` and update it to match the real API: every endpoint, request, response, status code, and error code. Keep the contract file as the original design.
+2. Add a **Rules** section: game states, who may view and join, move validation order, and what happens when a game ends.
+3. Add `summary=` and a one-line `description=` to every route so `/docs` reads well.
+4. Write `docs/demos/sprint-03-milestone-1.md` following "What success looks like" step by step, using the Bruno collection (or `/docs` if you skipped S4-04), with the expected status codes.
+5. Update the README: link `docs/api.md`, mention the new endpoints, and the CI badge from S4-03.
+6. Check your work: a classmate runs the demo from your write-up without help and every step behaves as documented.
+
+### Stay in scope
+
+- Leave architecture and deployment docs to Sprint 6 (S7-08, S7-09).
+
+### Hints
+
+- Paste one real response per endpoint from `/docs` instead of writing JSON by hand.
+
+### Acceptance criteria
+
+- [ ] `docs/api.md` matches the running API, including error codes
+- [ ] The Rules section explains access and move validation
+- [ ] Every route has a summary in `/docs`
+- [ ] The Milestone 1 demo write-up runs from a fresh clone
+
+### Suggested paths
+
+`docs/api.md`, `docs/demos/sprint-03-milestone-1.md`, `backend/app/api/games.py`, `backend/app/api/players.py`, `backend/app/api/auth.py`, `README.md`
+
+### Commit
+
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-05` in the message, for example `S4-05: short summary`. Never commit `.env` or secrets.
+
+---
+
+## S4-06 — Data models
+
+| Field          | Value |
+| -------------- | ----- |
+| **Type**       | feature |
+| **Week**       | 2 |
+| **Priority**   | Must |
+| **Estimate**   | M |
+| **Depends on** | S4-02 |
 
 ### New here: JSON and Dart model classes
 
@@ -224,7 +531,7 @@ Create `User`, `Game`, and `Move` model classes matching `docs/api.md`, with `fr
 
 ### Stay in scope
 
-- Leave `PlayerHistory` for S4-15.
+- Leave `PlayerHistory` for S5-12.
 - Do not add `toJson` for `Game`; the client never sends a game.
 
 ### Hints
@@ -244,19 +551,19 @@ Create `User`, `Game`, and `Move` model classes matching `docs/api.md`, with `fr
 
 ### Commit
 
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-01` in the message, for example `S4-01: short summary`. Never commit `.env` or secrets.
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-06` in the message, for example `S4-06: short summary`. Never commit `.env` or secrets.
 
 ---
 
-## S4-02 — API errors
+## S4-07 — API errors
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | feature |
-| **Week**       | 1 |
+| **Week**       | 2 |
 | **Priority**   | Must |
 | **Estimate**   | S |
-| **Depends on** | S4-01 |
+| **Depends on** | S4-06 |
 
 ### New here: translating transport errors into app errors
 
@@ -290,8 +597,8 @@ Create `ApiException` with a factory that converts any `DioException`, plus a si
 
 ### Stay in scope
 
-- Leave `401` handling (logout) to S4-05.
-- Leave UI display of errors to the screens (S4-06, S4-08, S4-14).
+- Leave `401` handling (logout) to S4-10.
+- Leave UI display of errors to the screens (S4-11, S5-05, S5-11).
 
 ### Hints
 
@@ -310,25 +617,25 @@ Create `ApiException` with a factory that converts any `DioException`, plus a si
 
 ### Commit
 
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-02` in the message, for example `S4-02: short summary`. Never commit `.env` or secrets.
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-07` in the message, for example `S4-07: short summary`. Never commit `.env` or secrets.
 
 ---
 
-## S4-03 — Token storage
+## S4-08 — Token storage
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | feature |
-| **Week**       | 1 |
+| **Week**       | 2 |
 | **Priority**   | Must |
 | **Estimate**   | S |
-| **Depends on** | S4-01 |
+| **Depends on** | S4-06 |
 
 ### New here: key-value storage on the device
 
 **shared_preferences** stores small values (strings, numbers, booleans) on the device: in Android's preferences file, the Windows app data folder, or browser local storage on the web. It survives app restarts, which is what keeps the user logged in.
 
-It is **not encrypted**. Anyone with access to the unlocked device or the browser's dev tools could read the token. For this course that is an accepted trade-off (the stack names shared_preferences, and tokens expire); a production app would use `flutter_secure_storage`. You will write this down in the Sprint 6 security review.
+It is **not encrypted**. Anyone with access to the unlocked device or the browser's dev tools could read the token. For this course that is an accepted trade-off (the stack names shared_preferences, and tokens expire); a production app would use `flutter_secure_storage`. You will write this down in the Sprint 6 deliverables checklist (S6-12) and, if you do the optional sprint, in the Sprint 7 security review (S7-06).
 
 Wrap the package in your own `TokenStorage` class so the rest of the app never knows which storage is used—and so you could swap it later in one file.
 
@@ -352,7 +659,7 @@ Create `TokenStorage` with `load`, `save`, and `clear`, keeping the token in mem
 
 ### Stay in scope
 
-- Leave storing the username or settings out; S5-04 adds settings storage.
+- Leave storing the username or settings out; S6-06 adds settings storage.
 - Do not log the token, even in debug prints.
 
 ### Hints
@@ -372,19 +679,19 @@ Create `TokenStorage` with `load`, `save`, and `clear`, keeping the token in mem
 
 ### Commit
 
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-03` in the message, for example `S4-03: short summary`. Never commit `.env` or secrets.
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-08` in the message, for example `S4-08: short summary`. Never commit `.env` or secrets.
 
 ---
 
-## S4-04 — Auth repository and provider
+## S4-09 — Auth repository and provider
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | feature |
-| **Week**       | 1 |
+| **Week**       | 2 |
 | **Priority**   | Must |
 | **Estimate**   | M |
-| **Depends on** | S4-02, S4-03 |
+| **Depends on** | S4-07, S4-08 |
 
 ### New here: app-wide auth state
 
@@ -408,7 +715,7 @@ The repository does the HTTP work. Remember: login sends a **form**, not JSON.
 
 ### Your task
 
-Create `AuthRepository` (register, login, me) and `AuthProvider` (status, user, restore, login, register, logout). Your deliverable is the auth logic the screens in S4-06 use.
+Create `AuthRepository` (register, login, me) and `AuthProvider` (status, user, restore, login, register, logout). Your deliverable is the auth logic the screens in S4-11 use.
 
 ### Instructions
 
@@ -421,8 +728,8 @@ Create `AuthRepository` (register, login, me) and `AuthProvider` (status, user, 
 
 ### Stay in scope
 
-- Leave adding the `Authorization` header to S4-05 (for now `me()` can pass the header manually or wait for S4-05).
-- Leave the screens to S4-06.
+- Leave adding the `Authorization` header to S4-10 (for now `me()` can pass the header manually or wait for S4-10).
+- Leave the screens to S4-11.
 
 ### Hints
 
@@ -441,19 +748,19 @@ Create `AuthRepository` (register, login, me) and `AuthProvider` (status, user, 
 
 ### Commit
 
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-04` in the message, for example `S4-04: short summary`. Never commit `.env` or secrets.
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-09` in the message, for example `S4-09: short summary`. Never commit `.env` or secrets.
 
 ---
 
-## S4-05 — Auth interceptor
+## S4-10 — Auth interceptor
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | feature |
-| **Week**       | 1 |
+| **Week**       | 2 |
 | **Priority**   | Must |
 | **Estimate**   | M |
-| **Depends on** | S4-04 |
+| **Depends on** | S4-09 |
 
 ### New here: HTTP interceptors
 
@@ -481,13 +788,13 @@ Create `AuthInterceptor` that adds the Bearer header and triggers logout on `401
 2. In `onRequest`, add the header when `tokenStorage.token != null`, then `handler.next(options)`.
 3. In `onError`, if `err.response?.statusCode == 401` and the path is not `/api/auth/login`, call `onUnauthorized()`; always pass the error on with `handler.next(err)`.
 4. In `ApiClient`, add the interceptor to the single `Dio` instance. Wire `onUnauthorized` to `AuthProvider.logout` in `app.dart` (create the provider first, then set the callback, to avoid a circular constructor).
-5. Remove any manual header code from S4-04.
+5. Remove any manual header code from S4-09.
 6. Check your work: log in, then set `ACCESS_TOKEN_EXPIRE_MINUTES=1` on the backend, restart it, log in again, wait two minutes, and trigger a request (for example restart the app): you are sent to the login screen.
 
 ### Stay in scope
 
 - Leave refresh tokens out; they are not part of this project.
-- Leave timeout and retry handling for slow cloud starts to S6-02.
+- Leave timeout and retry handling for slow cloud starts to S7-02.
 
 ### Hints
 
@@ -506,19 +813,19 @@ Create `AuthInterceptor` that adds the Bearer header and triggers logout on `401
 
 ### Commit
 
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-05` in the message, for example `S4-05: short summary`. Never commit `.env` or secrets.
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-10` in the message, for example `S4-10: short summary`. Never commit `.env` or secrets.
 
 ---
 
-## S4-06 — Login and register screens
+## S4-11 — Login and register screens
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | feature |
-| **Week**       | 1 |
+| **Week**       | 2 |
 | **Priority**   | Must |
 | **Estimate**   | M |
-| **Depends on** | S4-05 |
+| **Depends on** | S4-10 |
 
 ### New here: forms, validation, and an auth gate
 
@@ -549,7 +856,7 @@ Build `LoginScreen`, `RegisterScreen`, and an `AuthGate` that shows the right sc
 
 ### Stay in scope
 
-- Leave the create and join controls on the home screen to S4-08.
+- Leave the create and join controls on the home screen to S5-05.
 - Do not add "forgot password"; it is not part of the project.
 
 ### Hints
@@ -569,398 +876,60 @@ Build `LoginScreen`, `RegisterScreen`, and an `AuthGate` that shows the right sc
 
 ### Commit
 
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-06` in the message, for example `S4-06: short summary`. Never commit `.env` or secrets.
-
----
-
-## S4-07 — Game repository
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | 2 |
-| **Priority**   | Must |
-| **Estimate**   | S |
-| **Depends on** | S4-05 |
-
-### New here: one repository per backend area
-
-A **repository** in Flutter is the client-side mirror of the backend's routers: one method per endpoint, returning model objects or throwing `ApiException`. Providers depend on the repository, not on Dio—so in tests (S4-16) you can hand a provider a fake repository and test it without a server.
-
-| Method | Endpoint |
-| ------ | -------- |
-| `createGame()` | `POST /api/games` |
-| `getGame(code)` | `GET /api/games/{code}` |
-| `joinGame(code)` | `POST /api/games/{code}/join` |
-| `submitMove(code, position)` | `POST /api/games/{code}/moves` |
-
-**Docs & tutorials:**
-
-- [Flutter app architecture — Data layer](https://docs.flutter.dev/app-architecture/guide#data-layer) — repositories and services
-- [dio package](https://pub.dev/packages/dio) — `post` with a JSON body
-
-### Your task
-
-Create `GameRepository` with the four methods above. Your deliverable is the data layer for the game screens.
-
-### Instructions
-
-1. Create `lib/repositories/game_repository.dart` with the four methods, each wrapped in `guard` and returning `Game` via `Game.fromJson`.
-2. Upper-case and trim the code before building the URL.
-3. Register `GameRepository` in the `MultiProvider` in `app.dart` (as a plain `Provider`, not a `ChangeNotifier`).
-4. Check your work: temporarily call `createGame()` from a debug button on the home screen and print the code; then remove the debug button.
-
-### Stay in scope
-
-- Leave move history (`GET .../moves`) out; no screen in core needs it.
-- Leave `HistoryRepository` to S4-15.
-
-### Hints
-
-- Keep the methods thin—no state, no caching. State belongs in providers.
-
-### Acceptance criteria
-
-- [ ] All four methods return `Game` or throw `ApiException`
-- [ ] No widget or provider builds game URLs itself
-- [ ] The repository is available through Provider
-
-### Suggested paths
-
-`app/lib/repositories/game_repository.dart`, `app/lib/app.dart`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-07` in the message, for example `S4-07: short summary`. Never commit `.env` or secrets.
-
----
-
-## S4-08 — Home screen create and join
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | 2 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S4-06, S4-07 |
-
-### New here: navigation with arguments
-
-The home screen is the lobby: **New game** or **Join with a code**. Both end by opening the game screen for one specific game. Named routes can carry an **argument**: `Navigator.pushNamed(context, '/game', arguments: code)`, and the game screen reads it with `ModalRoute.of(context)!.settings.arguments`.
-
-The join field should help the user: force upper case, limit to 6 characters, and validate the length before calling the server. Server errors still matter—`game_not_found`, `game_not_joinable`, and `cannot_join_own_game` each get a clear message from S4-02.
-
-**Docs & tutorials:**
-
-- [Pass arguments to a named route](https://docs.flutter.dev/cookbook/navigation/navigate-with-arguments) — `arguments` and `ModalRoute`
-- [TextField `inputFormatters` and `textCapitalization`](https://api.flutter.dev/flutter/material/TextField-class.html) — shaping user input
-- [Material 3 buttons](https://api.flutter.dev/flutter/material/FilledButton-class.html) — `FilledButton`, `OutlinedButton`
-
-### Your task
-
-Turn the home screen into a lobby with **New game** and **Join game** that open the game screen. Your deliverable is the entry point to every game.
-
-### Instructions
-
-1. In `HomeScreen`, add a **New game** `FilledButton` that calls `GameRepository.createGame()` and then `Navigator.pushNamed(context, '/game', arguments: game.code)`.
-2. Add a join section: a `TextField` (6 characters max, `textCapitalization: TextCapitalization.characters`, a formatter allowing only letters and digits) and a **Join** button that calls `joinGame(code)` and navigates the same way.
-3. Show a progress indicator on the pressed button while the request runs, and show `ApiException.message` in a `SnackBar` on failure.
-4. Register the `'/game'` route in `app.dart` with a placeholder `GameScreen` that shows the code (S4-11 completes it).
-5. Keep the Sprint 1 API status as a small line at the bottom of the screen, or remove it if you prefer.
-6. Check your work: Alice creates a game and sees the placeholder with the code; Bob joins it; Bob trying a wrong code sees "No game with that code".
-
-### Stay in scope
-
-- Leave a list of open games out (that is backend stretch S3-S2).
-- Leave the history button until S4-15 adds the screen.
-
-### Hints
-
-- Because this screen calls a repository directly for one-off actions, keep that logic in a small helper method; if it grows, move it into a `LobbyProvider`.
-
-### Acceptance criteria
-
-- [ ] **New game** creates a game and opens the game screen with its code
-- [ ] **Join** validates the code, joins, and opens the game screen
-- [ ] Join errors show friendly messages from `ApiException`
-- [ ] Buttons show progress and cannot be double-tapped
-
-### Suggested paths
-
-`app/lib/screens/home_screen.dart`, `app/lib/screens/game_screen.dart`, `app/lib/app.dart`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-08` in the message, for example `S4-08: short summary`. Never commit `.env` or secrets.
-
----
-
-## S4-09 — Game provider
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | 2 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S4-07 |
-
-### New here: screen-scoped state
-
-`AuthProvider` lives for the whole app. A `GameProvider` should live only as long as **one game screen**: created when the screen opens, disposed when it closes. Create it with `ChangeNotifierProvider(create: ...)` inside the game route, and Provider calls `dispose()` for you when the screen is popped. That is where S4-12 will stop the polling timer.
-
-| Field / method | Purpose |
-| -------------- | ------- |
-| `game`, `isLoading`, `errorMessage` | What to draw |
-| `isSubmitting` | Disable the board during a move |
-| `canPlay(position)` | `game.isMyTurn && cell empty && !isSubmitting` |
-| `load()` | First fetch (shows spinner) |
-| `submitMove(position)` | Send the move, replace `game` with the response |
-
-**Docs & tutorials:**
-
-- [provider package — ChangeNotifierProvider](https://pub.dev/packages/provider) — `create` and automatic `dispose`
-- [ChangeNotifier class](https://api.flutter.dev/flutter/foundation/ChangeNotifier-class.html) — `notifyListeners` and `dispose`
-
-### Your task
-
-Create `GameProvider` for one game code with loading, submitting, and error state. Your deliverable is the state object the game screen draws from.
-
-### Instructions
-
-1. Create `lib/providers/game_provider.dart` with a constructor taking `GameRepository` and `String code`.
-2. Add fields and methods from the table. `load()` sets `isLoading`, calls `getGame`, and stores `game` or `errorMessage`.
-3. `submitMove(position)` returns early if `!canPlay(position)`; otherwise sets `isSubmitting`, calls `submitMove`, replaces `game`, and on `ApiException` sets `errorMessage` and reloads the game so the screen shows the server's truth.
-4. Add a `clearError()` method so the screen can dismiss a shown error.
-5. Check your work: you test this provider properly in S4-16; for now, wire it into the placeholder game screen and print `game.board` after `load()`.
-
-### Stay in scope
-
-- Leave the timer and polling to S4-12.
-- Do not draw an X before the server responds.
-
-### Hints
-
-- Guard every `notifyListeners()` after an `await` with a `_disposed` flag, or the app may throw "used after being disposed" when the user leaves mid-request.
-
-### Acceptance criteria
-
-- [ ] `GameProvider` loads a game and exposes `game`, `isLoading`, `isSubmitting`, `errorMessage`
-- [ ] `submitMove` refuses moves that `canPlay` rejects and never updates the board optimistically
-- [ ] After a failed move the provider reloads the game
-- [ ] No `BuildContext` or widgets inside the provider
-
-### Suggested paths
-
-`app/lib/providers/game_provider.dart`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-09` in the message, for example `S4-09: short summary`. Never commit `.env` or secrets.
-
----
-
-## S4-10 — Board widget
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | 2 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S4-01 |
-
-### New here: presentational widgets
-
-A **presentational widget** draws what it is given and reports taps through callbacks; it knows nothing about providers or the network. That makes it reusable (the history screen could show a final board) and easy to test (S4-16).
-
-```dart
-BoardWidget(
-  board: game.board,               // "X...O...."
-  enabled: game.isMyTurn && !provider.isSubmitting,   // false while waiting, submitting, or not your turn
-  onCellTap: provider.submitMove,  // receives 0..8
-)
-```
-
-A `GridView.count(crossAxisCount: 3)` inside an `AspectRatio(aspectRatio: 1)` gives a square board that scales on phones, desktops, and browsers. Add **`Semantics`** labels ("Row 1, column 2, empty") so screen readers can play too.
-
-**Docs & tutorials:**
-
-- [GridView class](https://api.flutter.dev/flutter/widgets/GridView-class.html) — `GridView.count`
-- [AspectRatio class](https://api.flutter.dev/flutter/widgets/AspectRatio-class.html) — keeping the board square
-- [Accessibility in Flutter](https://docs.flutter.dev/ui/accessibility-and-internationalization/accessibility) — `Semantics`
-
-### Your task
-
-Build a reusable `BoardWidget` that shows the 9 cells, reports taps on empty cells when enabled, and is accessible. Your deliverable is the game board.
-
-### Instructions
-
-1. Create `lib/widgets/board_widget.dart` with `BoardWidget({required String board, required bool enabled, required ValueChanged<int> onCellTap})`.
-2. Build a 3×3 `GridView.count` (`shrinkWrap: true`, `physics: NeverScrollableScrollPhysics()`) inside `AspectRatio(aspectRatio: 1)` and a `ConstrainedBox(maxWidth: 400)` for wide screens.
-3. Each cell is an `InkWell` over a bordered `Container` with a large `Text` (`'X'`, `'O'`, or empty). Call `onCellTap(i)` only when `enabled` and the cell is empty; otherwise `onTap: null`.
-4. Color X and O with `colorScheme.primary` and `colorScheme.tertiary`; wrap each cell in `Semantics(label: ..., button: true)`.
-5. Check your work: show `BoardWidget(board: 'XO.X.O...', enabled: true, onCellTap: print)` on the placeholder game screen; taps on empty cells print their index, taps on filled cells do nothing.
-
-### Stay in scope
-
-- Leave win-line highlighting and animations out (**Never Must**).
-- Do not read any provider inside this widget.
-
-### Hints
-
-- Use `Theme.of(context).colorScheme` instead of hard-coded colors so the dark theme in S5-04 works automatically.
-
-### Acceptance criteria
-
-- [ ] The board renders any 9-character board string correctly
-- [ ] Taps call `onCellTap` with the right index only for empty cells when enabled
-- [ ] The board stays square and readable on phone, desktop, and web
-- [ ] Cells have semantic labels
-
-### Suggested paths
-
-`app/lib/widgets/board_widget.dart`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-10` in the message, for example `S4-10: short summary`. Never commit `.env` or secrets.
-
----
-
-## S4-11 — Game screen and moves
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | 2 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S4-08, S4-09, S4-10 |
-
-### New here: composing a screen from provider and widgets
-
-The game screen glues the pieces together: it creates a `GameProvider` for the code it received, `watch`es it, and passes plain values to `BoardWidget`. The screen decides **layout** and **reactions** (snack bars); the provider decides **state**; the widget decides **drawing**.
-
-```text
-GameScreen(code)
-  └─ ChangeNotifierProvider(create: GameProvider(repo, code)..load())
-       └─ Scaffold
-            ├─ AppBar: "Game K7Q2MD"
-            ├─ players line: "alice (X) vs bob (O)"  or  "Waiting for an opponent…"
-            └─ BoardWidget(board, enabled, onCellTap)
-```
-
-**Docs & tutorials:**
-
-- [provider package — reading values](https://pub.dev/packages/provider#reading-a-value) — `context.watch` vs `context.read`
-- [Display a snackbar](https://docs.flutter.dev/cookbook/design/snackbars) — reacting to errors
-
-### Your task
-
-Complete `GameScreen` so a player can see the game and make moves. Your deliverable is a playable game screen (refresh manually until polling lands in S4-12).
-
-### Instructions
-
-1. In `lib/screens/game_screen.dart`, read the code from the route arguments and wrap the body in `ChangeNotifierProvider(create: (ctx) => GameProvider(ctx.read<GameRepository>(), code)..load())`.
-2. Show a spinner while `isLoading` and `game == null`.
-3. Show the players line: `"${playerX.username} (X) vs ${playerO?.username ?? '…'} (O)"`, and the game code in the app bar.
-4. Show `BoardWidget` with `enabled: game.isMyTurn && !isSubmitting` and `onCellTap: provider.submitMove`.
-5. When `errorMessage` changes, show it in a `SnackBar` (for example with a post-frame callback) and call `clearError()`.
-6. Add a temporary refresh `IconButton` that calls `load()` (S4-12 replaces it with polling).
-7. Check your work: with two clients, play a full game by tapping cells and pressing refresh to see the opponent's moves.
-
-### Stay in scope
-
-- Leave the status banner to S4-13 and error and empty views to S4-14.
-- Leave automatic updates to S4-12.
-
-### Hints
-
-- Use `context.read` inside callbacks and `context.watch` in `build`.
-
-### Acceptance criteria
-
-- [ ] The game screen shows code, players, and board from `GameProvider`
-- [ ] Only the player whose turn it is can tap, and only on empty cells
-- [ ] Move errors appear as snack bars and the board shows the server state afterwards
-- [ ] The screen never calls a repository directly
-
-### Suggested paths
-
-`app/lib/screens/game_screen.dart`
-
-### Commit
-
 When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-11` in the message, for example `S4-11: short summary`. Never commit `.env` or secrets.
 
 ---
 
-## S4-12 — Polling the game state
+## S4-12 — Sprint 4 demo notes
 
 | Field          | Value |
 | -------------- | ----- |
-| **Type**       | feature |
+| **Type**       | docs |
 | **Week**       | 2 |
 | **Priority**   | Must |
-| **Estimate**   | M |
+| **Estimate**   | S |
 | **Depends on** | S4-11 |
 
-### New here: periodic requests and lifecycles
+### New here: documenting a client app for someone else
 
-**Polling** means asking the server again and again: "anything new?" `Timer.periodic(Duration(seconds: 2), (_) => refresh())` does it. It is simpler than WebSockets and good enough for a turn-based game.
-
-Polling has three traps:
-
-| Trap | Fix |
-| ---- | --- |
-| Timer keeps running after leaving the screen | Cancel it in `GameProvider.dispose()` |
-| Requests overlap on a slow network | Skip a tick while `_refreshing` is `true` |
-| A poll response arrives after a move response and overwrites it | Ignore poll results while `isSubmitting` |
-
-Mobile apps also go to the **background**. `AppLifecycleListener` tells you when; pause polling then and refresh immediately on resume.
+A backend demo is a list of requests. A **client** demo also needs the setup around it: which device to start, which command to run, and where the app expects the API (`10.0.2.2` on the emulator, `localhost` on desktop). Writing that down now saves an hour of confusion in Sprint 5, when a second client joins.
 
 **Docs & tutorials:**
 
-- [Timer class (dart:async)](https://api.dart.dev/stable/dart-async/Timer-class.html) — `Timer.periodic` and `cancel`
-- [AppLifecycleListener class](https://api.flutter.dev/flutter/widgets/AppLifecycleListener-class.html) — `onPause`, `onResume`
-- [ChangeNotifier dispose](https://api.flutter.dev/flutter/foundation/ChangeNotifier/dispose.html) — cleaning up
+- [Flutter CLI reference](https://docs.flutter.dev/reference/flutter-cli) — `flutter devices`, `flutter run -d`, `flutter test`
+- [Run apps on the Android Emulator](https://developer.android.com/studio/run/emulator) — starting the emulator
 
 ### Your task
 
-Add polling to `GameProvider` so both clients see moves within about 2 seconds, and make sure it always stops. Your deliverable is live-feeling multiplayer without WebSockets.
+Write the Sprint 4 demo notes for the login flow in the app and update the README's Flutter section. Your deliverable is `docs/demos/sprint-04.md`.
 
 ### Instructions
 
-1. In `GameProvider`, add `startPolling()` that creates a `Timer.periodic(const Duration(seconds: 2), ...)` calling a private `_refresh()`, and `stopPolling()` that cancels it.
-2. `_refresh()` returns early if `_refreshing` or `isSubmitting`; otherwise fetches the game silently (no spinner) and calls `notifyListeners()` only if `updatedAt` or `status` changed.
-3. Call `stopPolling()` when the game becomes `finished`, and in `dispose()`.
-4. Start polling after the first successful `load()`.
-5. In `GameScreen`, add an `AppLifecycleListener` that calls `stopPolling()` on pause and `load()` plus `startPolling()` on resume (only if the game is not finished). Dispose the listener with the screen.
-6. Remove the temporary refresh button from S4-11.
-7. Check your work: play a full game across two clients without touching refresh. Watch the Uvicorn log: requests arrive every 2 seconds per client while playing, and stop when the game ends or you leave the screen.
+1. Create `docs/demos/sprint-04.md` with **Prerequisites** (database, API, emulator), the commands to start the app, and the app steps from "What success looks like" (steps 5–7).
+2. Add two screenshots (login with a validation error, home with "Logged in as …") to `docs/images/`.
+3. Add a **Known limitations** section: the token is stored unencrypted in `shared_preferences`, and the home screen has no game controls yet.
+4. Update the README's Flutter section: how to run the app against the local backend, how to run `flutter test`, and a link to the demo notes.
+5. Check your work: a classmate follows the notes on their machine, registers, restarts the app, and is still logged in.
 
 ### Stay in scope
 
-- Leave WebSockets to stretch S4-S3.
-- Leave "Reconnecting…" UI for poll failures to S4-14.
-- Do not poll from the home or history screens.
+- Leave the two-client game demo to S5-14.
+- Do not document cloud URLs yet; the backend is still local.
 
 ### Hints
 
-- Poll errors should not wipe the board; keep the last good `game` and just remember that the last poll failed.
+- If the emulator cannot reach the API, check that Uvicorn is running and that the app uses `http://10.0.2.2:8000` (S1-11).
 
 ### Acceptance criteria
 
-- [ ] Moves appear on the other client within about 2 seconds
-- [ ] Polling stops when the game is finished and when the screen closes
-- [ ] Polling pauses in the background and resumes with a fresh load
-- [ ] No overlapping requests and no stale overwrites after a move
+- [ ] The notes let a classmate run the login flow from a fresh clone
+- [ ] Screenshots show validation and the logged-in home screen
+- [ ] Known limitations are listed honestly
+- [ ] The README links to the notes
 
 ### Suggested paths
 
-`app/lib/providers/game_provider.dart`, `app/lib/screens/game_screen.dart`
+`docs/demos/sprint-04.md`, `docs/images/`, `README.md`
 
 ### Commit
 
@@ -968,383 +937,59 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S4-13 — Game status banner
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | 3 |
-| **Priority**   | Must |
-| **Estimate**   | S |
-| **Depends on** | S4-12 |
-
-### New here: deriving UI text from state
-
-Players should never wonder "can I tap now?" A **status banner** answers from the game state alone. Put the decision in a **pure function** so you can unit test every case, and keep the widget tiny.
-
-| Game state | Banner |
-| ---------- | ------ |
-| `waiting` | "Waiting for an opponent. Share code K7Q2MD" |
-| `in_progress`, my turn | "Your turn (X)" |
-| `in_progress`, not my turn | "bob's turn" |
-| `finished`, I won | "You won!" |
-| `finished`, I lost | "You lost" |
-| `finished`, draw | "Draw" |
-
-**Docs & tutorials:**
-
-- [Material 3 Card](https://api.flutter.dev/flutter/material/Card-class.html) — container styles
-- [ColorScheme class](https://api.flutter.dev/flutter/material/ColorScheme-class.html) — `primaryContainer`, `errorContainer`
-
-### Your task
-
-Create `statusText(Game)` and a `GameStatusBanner` widget, and add a **Back to lobby** button when the game is over. Your deliverable is a clear status display on the game screen.
-
-### Instructions
-
-1. Create `lib/models/game_status_text.dart` with a pure `String statusText(Game game)` implementing the table (use `game.opponent?.username` and `game.winnerId` compared with the player ids).
-2. Create `lib/widgets/game_status_banner.dart` that shows `statusText(game)` in a `Card` with a color per situation (your turn, waiting, won, lost, draw).
-3. Place the banner above the board in `GameScreen`.
-4. When `game.isFinished`, show a **Back to lobby** button that pops to the home screen.
-5. Check your work: walk through every row of the table with two clients and confirm the text on both screens.
-
-### Stay in scope
-
-- Leave history to S4-15; the banner only describes the current game.
-
-### Hints
-
-- Write the unit tests for `statusText` now if you like; S4-16 requires them.
-
-### Acceptance criteria
-
-- [ ] Every row in the table shows the right text for both players
-- [ ] The text logic is a pure function, not inside `build`
-- [ ] Finished games show a way back to the lobby
-
-### Suggested paths
-
-`app/lib/models/game_status_text.dart`, `app/lib/widgets/game_status_banner.dart`, `app/lib/screens/game_screen.dart`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-13` in the message, for example `S4-13: short summary`. Never commit `.env` or secrets.
-
----
-
-## S4-14 — Loading error and empty states
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | 3 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S4-13 |
-
-### New here: designing for the unhappy path
-
-A screen has more states than "it worked". Each one needs a deliberate design, or users see a blank page or a red error screen:
-
-| State | Show |
-| ----- | ---- |
-| Loading (first time) | Centered progress indicator |
-| Error with nothing to show | Message + **Retry** button |
-| Error while content is visible (for example a failed poll) | Keep the content; show a small "Reconnecting…" hint |
-| Empty (no data yet) | Friendly text and the next action |
-
-A reusable `ErrorView(message, onRetry)` keeps all screens consistent.
-
-**Docs & tutorials:**
-
-- [Material 3 progress indicators](https://api.flutter.dev/flutter/material/CircularProgressIndicator-class.html) — `CircularProgressIndicator`, `LinearProgressIndicator`
-- [Material Design 3 — Communication patterns](https://m3.material.io/foundations/content-design/overview) — writing helpful messages
-
-### Your task
-
-Add an `ErrorView` widget and handle loading, error, and reconnecting states on the game and home screens. Your deliverable is an app that never shows a blank or broken screen when the backend misbehaves.
-
-### Instructions
-
-1. Create `lib/widgets/error_view.dart` with an icon, the message, and a **Retry** `FilledButton`.
-2. In `GameScreen`: show `ErrorView` when the first load fails (Retry calls `load()`); if a poll fails while a game is shown, keep the board and show a thin `LinearProgressIndicator` with "Reconnecting…" until a poll succeeds.
-3. Add `lastPollFailed` to `GameProvider` to drive that hint.
-4. In `HomeScreen`, make sure create and join errors use snack bars and leave the form usable.
-5. Check your work: stop the backend during a game (hint appears, board stays), start it again (hint disappears). Open a game with the backend stopped (error view), start the backend, tap Retry (game loads).
-
-### Stay in scope
-
-- Leave cold-start messages for the cloud ("server is waking up") to S6-02.
-- Leave the history screen's empty state to S4-15.
-
-### Hints
-
-- Test on the slowest target you have; emulators make loading states visible.
-
-### Acceptance criteria
-
-- [ ] First-load errors show `ErrorView` with a working Retry
-- [ ] Poll failures keep the board visible and show a reconnecting hint
-- [ ] No unhandled exception reaches the Flutter error screen when the API is down
-
-### Suggested paths
-
-`app/lib/widgets/error_view.dart`, `app/lib/screens/game_screen.dart`, `app/lib/screens/home_screen.dart`, `app/lib/providers/game_provider.dart`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-14` in the message, for example `S4-14: short summary`. Never commit `.env` or secrets.
-
----
-
-## S4-15 — History and stats screen
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | 3 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S4-13 |
-
-### New here: list screens and pull to refresh
-
-The history screen is the cafe's **scorebook**: your totals at the top and your finished games below. It uses the endpoint from S3-13, `GET /api/players/{player_id}/history`, with the `id` from `AuthProvider.user`.
-
-| Widget | Job |
-| ------ | --- |
-| `Row` of small `Card`s | Played, wins, losses, draws |
-| `ListView.builder` | One `ListTile` per game: opponent, outcome chip, date |
-| `RefreshIndicator` | Pull down to reload |
-| Empty state | "No finished games yet. Start one from the lobby." |
-
-**Docs & tutorials:**
-
-- [Work with long lists (Flutter cookbook)](https://docs.flutter.dev/cookbook/lists/long-lists) — `ListView.builder`
-- [RefreshIndicator class](https://api.flutter.dev/flutter/material/RefreshIndicator-class.html) — pull to refresh
-- [Chip class](https://api.flutter.dev/flutter/material/Chip-class.html) — outcome labels
-
-### Your task
-
-Add `PlayerHistory` models, a `HistoryRepository`, a `HistoryProvider`, and a `HistoryScreen` reachable from home. Your deliverable is the history and stats screen.
-
-### Instructions
-
-1. Create `lib/models/player_history.dart` with `PlayerStats`, `HistoryEntry`, and `PlayerHistory` (`fromJson` matching `docs/api.md`).
-2. Create `lib/repositories/history_repository.dart` with `fetchHistory(int playerId)` wrapped in `guard`.
-3. Create `lib/providers/history_provider.dart` with `history`, `isLoading`, `errorMessage`, and `load(int playerId)`; create it in the history route with `ChangeNotifierProvider`.
-4. Create `lib/screens/history_screen.dart` with the stats row, the list, `RefreshIndicator`, `ErrorView` on failure, and the empty state. Format dates with `MaterialLocalizations.of(context).formatShortDate`.
-5. Add the `'/history'` route and a **History** button on the home screen.
-6. Check your work: after the two-client game, both players open History and see the game with the correct outcome and stats; a new user sees the empty state.
-
-### Stay in scope
-
-- Leave the leaderboard screen to stretch S6-S3.
-- Do not open a finished game from the list; showing it in the list is enough.
-
-### Hints
-
-- Reload history when the screen opens, not only on pull-to-refresh, so a just-finished game appears.
-
-### Acceptance criteria
-
-- [ ] The screen shows stats and finished games for the logged-in user
-- [ ] Pull to refresh reloads the data
-- [ ] Loading, error, and empty states are handled
-- [ ] Layers are respected: screen → provider → repository → API client
-
-### Suggested paths
-
-`app/lib/models/player_history.dart`, `app/lib/repositories/history_repository.dart`, `app/lib/providers/history_provider.dart`, `app/lib/screens/history_screen.dart`, `app/lib/screens/home_screen.dart`, `app/lib/app.dart`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-15` in the message, for example `S4-15: short summary`. Never commit `.env` or secrets.
-
----
-
-## S4-16 — Widget and provider tests
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | test |
-| **Week**       | 3 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S4-15 |
-
-### New here: testing Flutter without a server
-
-Flutter has three test levels; this sprint uses the first two:
-
-| Level | Tests | Speed |
-| ----- | ----- | ----- |
-| **Unit** | Pure functions, models, providers with fake repositories | Milliseconds |
-| **Widget** | One widget in a test harness: pump, tap, expect | Fast |
-| Integration | The whole app on a device | Slow (not required) |
-
-**mocktail** creates fake repositories: `when(() => repo.submitMove('ABC123', 4)).thenAnswer((_) async => game)`. The provider under test never touches the network.
-
-**Docs & tutorials:**
-
-- [Testing Flutter apps](https://docs.flutter.dev/testing/overview) — the three levels
-- [An introduction to widget testing](https://docs.flutter.dev/cookbook/testing/widget/introduction) — `pumpWidget`, `tap`, `find`
-- [An introduction to unit testing](https://docs.flutter.dev/cookbook/testing/unit/introduction) — `test`, `expect`
-- [mocktail package](https://pub.dev/packages/mocktail) — mocks and stubs
-
-### Your task
-
-Write unit tests for `statusText` and `GameProvider`, and widget tests for `BoardWidget` and `LoginScreen` validation. Your deliverable is a meaningful `flutter test` suite.
-
-### Instructions
-
-1. Run `flutter pub add dev:mocktail`.
-2. `test/models/game_status_text_test.dart`: one test per row of the S4-13 table.
-3. `test/providers/game_provider_test.dart` with a mocked `GameRepository`: `load()` sets `game`; `submitMove` is ignored when not your turn; a successful move replaces `game`; a failed move sets `errorMessage` and reloads.
-4. `test/widgets/board_widget_test.dart`: tapping an empty cell calls `onCellTap` with its index; tapping a filled cell or any cell when `enabled: false` does not.
-5. `test/screens/login_screen_test.dart`: pressing **Log in** with empty fields shows validation messages (provide a mocked `AuthProvider` or repository).
-6. Check your work: `flutter test` passes; `flutter analyze` reports no issues.
-
-### Stay in scope
-
-- Leave integration tests on a device out of scope.
-- Leave running Flutter tests in CI to stretch S4-S1.
-
-### Hints
-
-- For the polling tests, do not wait real seconds; test `_refresh` behaviour through a public method or skip timers in this ticket.
-
-### Acceptance criteria
-
-- [ ] `statusText` is fully covered
-- [ ] `GameProvider` tests use a mocked repository and cover move success, refusal, and failure
-- [ ] `BoardWidget` and `LoginScreen` widget tests pass
-- [ ] `flutter test` and `flutter analyze` are clean
-
-### Suggested paths
-
-`app/test/models/game_status_text_test.dart`, `app/test/providers/game_provider_test.dart`, `app/test/widgets/board_widget_test.dart`, `app/test/screens/login_screen_test.dart`, `app/pubspec.yaml`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-16` in the message, for example `S4-16: short summary`. Never commit `.env` or secrets.
-
----
-
-## S4-17 — Two-client demo write-up
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | docs |
-| **Week**       | 3 |
-| **Priority**   | Must |
-| **Estimate**   | S |
-| **Depends on** | S4-16 |
-
-### New here: running two clients on one computer
-
-Milestone 2 needs **two clients at once**. On one Windows machine you can combine:
-
-| Client A | Client B | Notes |
-| -------- | -------- | ----- |
-| Android emulator | Windows desktop | Recommended; two separate `flutter run` terminals |
-| Android emulator | Chrome (`--web-port 5000`) | Needs `CORS_ORIGINS` to include the web origin |
-| Windows desktop | Chrome | For machines that cannot run the emulator |
-
-Each client has its own storage, so each can be logged in as a different user. Run them from two terminals with `flutter run -d <device-id>` (`flutter devices` lists the IDs).
-
-**Docs & tutorials:**
-
-- [Flutter CLI reference](https://docs.flutter.dev/reference/flutter-cli) — `flutter devices`, `flutter run -d`
-- [Run apps on the Android Emulator](https://developer.android.com/studio/run/emulator) — starting the emulator
-
-### Your task
-
-Write the Milestone 2 demo guide with exact commands and screenshots, and update the README's Flutter section. Your deliverable is `docs/demos/sprint-04-milestone-2.md`.
-
-### Instructions
-
-1. Create `docs/demos/sprint-04-milestone-2.md` with: prerequisites, starting database and API, starting client A and client B in two terminals, and the demo flow from "What success looks like".
-2. Add 3–5 screenshots (login, waiting, in progress on both clients, finished, history) to `docs/images/`.
-3. Add a **Known limitations** section (polling delay, unencrypted token storage, local backend only).
-4. Update the README Flutter section with the two-client instructions and a link to the demo guide.
-5. Check your work: a classmate follows the guide on their machine and plays a game between two clients.
-
-### Stay in scope
-
-- Leave cloud instructions to Sprint 5 (S5-11) and Sprint 6 (S6-09).
-
-### Hints
-
-- Take screenshots with both clients side by side; it shows the multiplayer part instantly.
-
-### Acceptance criteria
-
-- [ ] The guide lets a classmate run a two-client game from a fresh clone
-- [ ] Screenshots show both clients and the result
-- [ ] Known limitations are listed honestly
-- [ ] The README links to the guide
-
-### Suggested paths
-
-`docs/demos/sprint-04-milestone-2.md`, `docs/images/`, `README.md`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-17` in the message, for example `S4-17: short summary`. Never commit `.env` or secrets.
-
----
-
 ## Stretch tickets
 
 Optional extras after Must/Should. Same ticket shape; skip them if you are out of time.
 
-## S4-S1 — Flutter CI job
+## S4-S1 — Leaderboard API
 
 | Field          | Value |
 | -------------- | ----- |
-| **Type**       | chore |
+| **Type**       | feature |
 | **Week**       | — |
 | **Priority**   | Stretch |
-| **Estimate**   | S |
-| **Depends on** | S4-16, S3-15 |
+| **Estimate**   | M |
+| **Depends on** | S4-01 |
 
-### New here: CI for the client
+### New here: aggregate queries with GROUP BY
 
-The backend already has CI (S3-15). A second workflow for `app/` runs `flutter analyze` and `flutter test` on every change to the Flutter code, so a broken widget test cannot be merged.
+A **leaderboard** ranks all players by wins. Doing that in Python would load every game; doing it in SQL with `GROUP BY` and `COUNT` lets PostgreSQL return just the top rows. SQLAlchemy writes these with `func.count()`, `case()`, and `group_by()`.
 
 **Docs & tutorials:**
 
-- [subosito/flutter-action](https://github.com/subosito/flutter-action) — installing Flutter in GitHub Actions
-- [GitHub Actions quickstart](https://docs.github.com/en/actions/writing-workflows/quickstart) — workflow basics
+- [SQLAlchemy — Working with SQL functions](https://docs.sqlalchemy.org/en/20/tutorial/data_select.html#working-with-sql-functions) — `func.count`, `group_by`
+- [PostgreSQL — Aggregate functions](https://www.postgresql.org/docs/current/functions-aggregate.html) — `count`, `FILTER`
 
 ### Your task
 
-Add `.github/workflows/flutter-ci.yml` that analyzes and tests the app. Your deliverable is a second green CI badge.
+Implement `GET /api/leaderboard` returning the top 10 players by wins with their wins, draws, losses, and games played. Your deliverable is a leaderboard endpoint for the optional screen in S7-S3.
 
 ### Instructions
 
-1. Create the workflow with `push` and `pull_request` triggers filtered to `app/**`.
-2. Steps: checkout, `subosito/flutter-action` (stable channel, cache enabled), `flutter pub get`, `flutter analyze`, `flutter test` with `working-directory: app`.
-3. Add the badge to the README.
-4. Check your work: the workflow is green; a deliberately failing test on a branch turns it red.
+1. Add `app/schemas/leaderboard.py` with `LeaderboardEntry` (`rank`, `username`, `wins`, `draws`, `losses`, `played`).
+2. Add `repositories/leaderboard.py` with one aggregate query over finished games (count wins via `winner_id`, draws via `result = 'draw'`).
+3. Add `services/leaderboard.py` that assigns ranks (ties by fewer losses, then username) and `api/leaderboard.py` with `GET /api/leaderboard` (logged-in users only).
+4. Add a test with three players and known results.
+5. Check your work: call the endpoint after a few games in Bruno.
 
 ### Stay in scope
 
-- Leave building APKs in CI out; release builds are done locally in S6-03.
+- Leave the Flutter leaderboard screen to S7-S3.
+- Do not add a cached stats table.
 
 ### Hints
 
-- Pin the Flutter version to the one you use locally (`flutter --version`) to avoid surprise analyzer changes.
+- Players with zero finished games can be left out.
 
 ### Acceptance criteria
 
-- [ ] The Flutter workflow runs on app changes and passes
-- [ ] The README shows both CI badges
+- [ ] `GET /api/leaderboard` returns at most 10 ranked entries
+- [ ] Counts are computed in one SQL query
+- [ ] Only usernames and counts are exposed
 
 ### Suggested paths
 
-`.github/workflows/flutter-ci.yml`, `README.md`
+`backend/app/api/leaderboard.py`, `backend/app/services/leaderboard.py`, `backend/app/repositories/leaderboard.py`, `backend/app/schemas/leaderboard.py`, `backend/tests/test_leaderboard.py`
 
 ### Commit
 
@@ -1352,124 +997,8 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S4-S2 — Copy and share game code
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | — |
-| **Priority**   | Stretch |
-| **Estimate**   | S |
-| **Depends on** | S4-13 |
-
-### New here: the clipboard
-
-Typing a code from one screen into another is clumsy. Flutter's `Clipboard.setData` copies text so the player can paste it into a chat app. On a desktop, the second player can paste it straight into the join field.
-
-**Docs & tutorials:**
-
-- [Clipboard class](https://api.flutter.dev/flutter/services/Clipboard-class.html) — `setData`, `getData`
-- [SelectableText class](https://api.flutter.dev/flutter/material/SelectableText-class.html) — letting users select text
-
-### Your task
-
-Add a **Copy code** button to the waiting banner and a **Paste** button to the join field. Your deliverable is easier game sharing.
-
-### Instructions
-
-1. In the waiting state of `GameStatusBanner` (or next to it), add an `IconButton` that copies the code and shows "Code copied" in a snack bar.
-2. On the home screen, add a paste icon to the join field that reads the clipboard, cleans it (upper case, trim, 6 characters), and fills the field.
-3. Check your work: copy on client A (Windows), paste on client B (Chrome), and join.
-
-### Stay in scope
-
-- Leave deep links and QR codes out.
-
-### Hints
-
-- Clipboard access on the web may need a user gesture; the paste button provides one.
-
-### Acceptance criteria
-
-- [ ] The code can be copied from the waiting game screen
-- [ ] The join field can be filled from the clipboard
-
-### Suggested paths
-
-`app/lib/widgets/game_status_banner.dart`, `app/lib/screens/home_screen.dart`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-S2` in the message, for example `S4-S2: short summary`. Never commit `.env` or secrets.
-
----
-
-## S4-S3 — WebSockets spike
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | — |
-| **Priority**   | Stretch |
-| **Estimate**   | L |
-| **Depends on** | S4-12 |
-
-### New here: spikes and WebSockets
-
-A **spike** is a time-boxed experiment to learn whether an idea works, ending in a short write-up rather than production code. **WebSockets** keep one connection open so the server can **push** updates instantly instead of waiting for the next poll.
-
-| | Polling (core) | WebSockets (spike) |
-| --- | --- | --- |
-| Delay | Up to 2 s | Almost instant |
-| Server work | A request every 2 s per client | One open connection per client |
-| Complexity | Low | Connection management, reconnects, auth on connect |
-| Multiple server instances | Works | Needs a shared broadcast channel |
-
-**Docs & tutorials:**
-
-- [FastAPI — WebSockets](https://fastapi.tiangolo.com/advanced/websockets/) — endpoints and connection managers
-- [web_socket_channel package](https://pub.dev/packages/web_socket_channel) — WebSockets in Flutter
-- [Communicate with WebSockets (Flutter cookbook)](https://docs.flutter.dev/cookbook/networking/web-sockets) — client basics
-
-### Your task
-
-Time-box one day to add a `/ws/games/{code}` endpoint that pushes a "game updated" message after each move, and make the client refresh when it arrives. Your deliverable is `docs/spikes/websockets.md` with findings and a recommendation, with polling still working as the fallback.
-
-### Instructions
-
-1. On a branch, add an in-memory connection manager (`services/realtime.py`) keyed by game code, and a WebSocket route that checks the JWT (pass it as a query parameter) and the S3-07 access rule before accepting.
-2. After a successful move in the API layer, broadcast `{"type": "game_updated"}` to that game's sockets.
-3. In Flutter, open a channel on the game screen; on a message, call `load()`. Keep polling as a fallback at a slower rate (for example 10 s).
-4. Write `docs/spikes/websockets.md`: what worked, what broke (reconnects, backgrounding, Render free tier behaviour), and whether to adopt it.
-5. Check your work: moves appear instantly on the other client; killing the socket falls back to polling.
-
-### Stay in scope
-
-- Do not remove polling from the core app.
-- Do not merge the spike into `main` unless the write-up recommends it and all tests pass.
-
-### Hints
-
-- An in-memory manager only works with one server instance—note that limit in the write-up.
-
-### Acceptance criteria
-
-- [ ] A working prototype exists on a branch
-- [ ] The spike document gives a clear recommendation
-- [ ] Polling still works when the socket is unavailable
-
-### Suggested paths
-
-`backend/app/services/realtime.py`, `backend/app/api/realtime.py`, `app/lib/providers/game_provider.dart`, `docs/spikes/websockets.md`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S4-S3` in the message, for example `S4-S3: short summary`. Never commit `.env` or secrets.
-
----
-
 ## Related
 
 - Index: [../README.md](../README.md)
 - Previous tickets: [sprint-03-tickets.md](sprint-03-tickets.md)
-- Next tickets: [sprint-05-tickets.md](sprint-05-tickets.md) (containers and first cloud deploy)
+- Next tickets: [sprint-05-tickets.md](sprint-05-tickets.md) (containers and the Flutter game client)

@@ -1,4 +1,4 @@
-# Sprint 3 tickets — Game sessions API (Milestone 1)
+# Sprint 3 tickets — Game sessions API
 
 Backlog for Sprint 3 ([index](../README.md)). Copy tickets into your issue tracker if you like; keep the IDs (`S3-01`, …) in branch and PR titles.
 
@@ -6,9 +6,7 @@ Backlog for Sprint 3 ([index](../README.md)). Copy tickets into your issue track
 
 Members can now sign in at the desk, and the rulebook is written. Sprint 3 sets up the **game tables** and hires a strict **referee**. A member opens a table and gets a short code, a second member sits down with that code, and the referee watches every move: right player, right turn, empty cell, game not over. When someone gets three in a row—or the board fills up—the referee records the result in the scorebook.
 
-This is the largest backend sprint, so it gets **three weeks**. Week 1 builds the `games` and `moves` tables and the endpoints to **create**, **join**, and **view** a game. Week 2 adds **submitting moves**, finishing games, the **move history**, and tests for every way a move can be rejected. Week 3 adds **player history and stats**, a consistent **error format** that the Flutter app can rely on, **CI** on GitHub Actions, a **Bruno** collection, and the API documentation.
-
-At the end you reach **Milestone 1**: a working REST API with server-side game logic, PostgreSQL, and automated tests—demonstrated by two users playing a full game from Bruno or `/docs`.
+Week 1 builds the `games` and `moves` tables and the endpoints to **create**, **join**, and **view** a game. Week 2 adds **submitting moves**, finishing games, the **move history**, and tests for every way a move can be rejected. Sprint 4 then finishes the backend for **Milestone 1** (history and stats, one error format, CI, Bruno, API reference) while the Flutter app gets its login screens.
 
 ```text
              POST /api/games              POST /api/games/{code}/join        win or full board
@@ -45,12 +43,12 @@ When you finish Sprint 3, you should be able to demo:
 4. A move onto a taken cell returns `409` `cell_occupied`; `position: 9` returns `422`.
 5. A third user, Carol, gets `404` when she tries to view the game.
 6. The players finish the game; the response shows `status: finished`, the `result`, and `winner_id`; further moves return `409` `game_not_in_progress`.
-7. `GET /api/games/{code}/moves` lists the moves in order; `GET /api/players/{id}/history` shows the game and updated stats for each player.
-8. The GitHub Actions workflow runs migrations and all tests on a push and is green.
+7. `GET /api/games/{code}/moves` lists the moves in order.
+8. `pytest` passes, including the game flow and rule violation tests.
 
-That demo unlocks Sprint 4 (Flutter game client).
+That demo unlocks Sprint 4 (Milestone 1 and app login).
 
-**Suggested demo flow:** run the Bruno collection top to bottom: register alice and bob → log in both → create → join → wrong-turn move (409) → play to a win → extra move (409) → carol views (404) → move history → history and stats → show the green CI run on GitHub.
+**Suggested demo flow:** in `/docs`, register alice, bob, and carol → authorize as alice → create → authorize as bob → join → wrong-turn move (409) → play to a win → extra move (409) → authorize as carol → view (404) → move history → run `pytest` in the terminal.
 
 ### New tools & technologies
 
@@ -59,9 +57,7 @@ That demo unlocks Sprint 4 (Flutter game client).
 | **SQLAlchemy relationships** | `Game.player_x`, `Game.player_o`, `Game.moves` |
 | **Row locking (`with_for_update`)** | Serializes concurrent moves on the same game |
 | **Python `secrets`** | Random, unguessable game codes |
-| **FastAPI exception handlers** | One place that turns domain errors into JSON responses |
-| **GitHub Actions** | Runs migrations and pytest on every push and PR |
-| **Bruno** (or Postman) | Saved API requests for manual testing and demos |
+| **Domain exceptions** | One exception class per reason a request can be refused |
 
 *(Carried forward: FastAPI, Pydantic, SQLAlchemy 2, Alembic, PyJWT, pytest, Docker Compose.)* See also the matching section in the [sprint index](../README.md).
 
@@ -71,20 +67,18 @@ That demo unlocks Sprint 4 (Flutter game client).
 - Keep business rules in services and pure rule functions, not in routes
 - Implement authorization that hides other users' data with `404`
 - Use a transaction and a row lock to keep game state consistent
-- Design REST errors with status codes and machine-readable error codes
 - Test happy paths and rule violations through the API
-- Run tests automatically in CI with a PostgreSQL service container
 
 ### Backend layered architecture
 
 ```text
-api/games.py, api/players.py
-   → services/games.py, services/moves.py, services/history.py
+api/games.py
+   → services/games.py, services/moves.py
       → repositories/game.py, repositories/move.py
          → models/game.py, models/move.py
 services/moves.py → domain/rules.py      (pure referee)
 services/errors.py                       (GameNotFoundError, NotYourTurnError, …)
-schemas/game.py, schemas/move.py, schemas/history.py, schemas/error.py
+schemas/game.py, schemas/move.py
 ```
 
 | Put this here | Not here |
@@ -92,7 +86,7 @@ schemas/game.py, schemas/move.py, schemas/history.py, schemas/error.py
 | Queries such as "game by code, locked" | `repositories/` |
 | "Is this user a player? Is it their turn?" | `services/` |
 | "Is this a legal board move? Who won?" | `domain/rules.py` |
-| Status codes and error JSON | `api/` (and the global handler in `main.py`) |
+| Status codes and error JSON | `api/` |
 | Response shapes, `your_symbol` | `schemas/` |
 
 Do not check turn order in the router, and do not compute winners in the repository. The router should read like a table of contents: parse, call one service function, return a schema.
@@ -101,38 +95,40 @@ Do not check turn order in the router, and do not compute winners in the reposit
 
 | Topic | When it arrives |
 | ----- | --------------- |
-| Flutter screens for games | Sprint 4 |
-| Real-time updates (WebSockets) | Stretch spike S4-S3; clients poll in core |
-| Leaderboard | Stretch S3-S1 (API), S6-S3 (screen) |
-| Open-games lobby list | Stretch S3-S2 |
-| Forfeit or abandon a game | Stretch S3-S3 |
-| Backend container and cloud deploy | Sprint 5 |
+| Player history and stats API | Sprint 4 (S4-01) |
+| One global error format, CI, Bruno, API reference | Sprint 4 (S4-02 … S4-05) |
+| Flutter screens for games | Sprint 5 |
+| Real-time updates (WebSockets) | Stretch spike S5-S3; clients poll in core |
+| Leaderboard | Stretch S4-S1 (API), S7-S3 (screen) |
+| Open-games lobby list | Stretch S3-S1 |
+| Forfeit or abandon a game | Stretch S3-S2 |
+| Backend container | Sprint 5 |
+| Cloud deploy | Sprint 6 |
 | Undo moves, chat, spectators | **Do not build** |
-| AI opponent | Stretch S6-S2 |
+| AI opponent | Stretch S7-S2 (optional Sprint 7) |
 
 ### Week-by-week map
 
 | Week  | Focus | Ticket IDs | Checkpoint |
 | ----- | ----- | ---------- | ---------- |
 | **1** | Game tables, repositories, create, join, view | S3-01 … S3-07 | In `/docs`, Alice creates and Bob joins; both can view the game |
-| **2** | Moves, game completion, move history, API tests | S3-08 … S3-12 | A full game can be played in `/docs`; every rule violation has a passing test |
-| **3** | History and stats, error format, CI, Bruno, docs | S3-13 … S3-17 | Milestone 1 demo from Bruno; CI is green on GitHub |
+| **2** | Moves, game completion, move history, API tests, demo notes | S3-08 … S3-13 | A full game can be played in `/docs`; every rule violation has a passing test |
 
 ### How the tickets fit together
 
 ```text
-Week 1                              Week 2                           Week 3
-────────                            ────────                         ────────
-S3-01 Game and move models          S3-08 Submit move API            S3-13 Player history and stats API
-S3-02 Game and move repositories    S3-09 Game completion            S3-14 Consistent error responses
-S3-03 Game code generator           S3-10 Move history API           S3-15 Backend CI with GitHub Actions
-S3-04 Game service errors           S3-11 Game flow API tests        S3-16 Bruno API collection
-S3-05 Create game API               S3-12 Rule violation API tests   S3-17 API reference and Milestone 1 demo
-S3-06 Join game API
+Week 1                              Week 2
+────────                            ────────
+S3-01 Game and move models          S3-08 Submit move API
+S3-02 Game and move repositories    S3-09 Game completion
+S3-03 Game code generator           S3-10 Move history API
+S3-04 Game service errors           S3-11 Game flow API tests
+S3-05 Create game API               S3-12 Rule violation API tests
+S3-06 Join game API                 S3-13 Sprint 3 demo notes
 S3-07 Game state API
 ```
 
-Do **Must** tickets first, then **Should** (S3-16), then **Stretch** if you have time.
+Do **Must** tickets first, then **Stretch** if you have time. This sprint has no **Should** tickets.
 
 **How to read each ticket:** **New here** explains the concept and lists **Docs & tutorials**. **Your task** states the deliverable. **Instructions** walk through the work. **Stay in scope** keeps later work out of this ticket. **Commit** means create a new Git commit when the ticket is done (ticket ID in the message).
 
@@ -152,14 +148,9 @@ Do **Must** tickets first, then **Should** (S3-16), then **Stretch** if you have
 | [S3-10](#s3-10--move-history-api) | Move history API | 2 | Must | S |
 | [S3-11](#s3-11--game-flow-api-tests) | Game flow API tests | 2 | Must | M |
 | [S3-12](#s3-12--rule-violation-api-tests) | Rule violation API tests | 2 | Must | M |
-| [S3-13](#s3-13--player-history-and-stats-api) | Player history and stats API | 3 | Must | M |
-| [S3-14](#s3-14--consistent-error-responses) | Consistent error responses | 3 | Must | M |
-| [S3-15](#s3-15--backend-ci-with-github-actions) | Backend CI with GitHub Actions | 3 | Must | M |
-| [S3-16](#s3-16--bruno-api-collection) | Bruno API collection | 3 | Should | M |
-| [S3-17](#s3-17--api-reference-and-milestone-1-demo) | API reference and Milestone 1 demo | 3 | Must | M |
-| [S3-S1](#s3-s1--leaderboard-api) | Leaderboard API | — | Stretch | M |
-| [S3-S2](#s3-s2--open-games-list) | Open games list | — | Stretch | S |
-| [S3-S3](#s3-s3--forfeit-game) | Forfeit game | — | Stretch | M |
+| [S3-13](#s3-13--sprint-3-demo-notes) | Sprint 3 demo notes | 2 | Must | S |
+| [S3-S1](#s3-s1--open-games-list) | Open games list | — | Stretch | S |
+| [S3-S2](#s3-s2--forfeit-game) | Forfeit game | — | Stretch | M |
 
 ---
 
@@ -255,7 +246,7 @@ Some reads need a **row lock**. When two move requests for the same game arrive 
 | `get_by_code(db, code)` | No | view, move history |
 | `get_by_code_for_update(db, code)` | Yes | join, submit move |
 | `add(db, game)` | — | create |
-| `list_finished_for_user(db, user_id)` | No | history (S3-13) |
+| `list_finished_for_user(db, user_id)` | No | history (S4-01) |
 
 **Docs & tutorials:**
 
@@ -271,7 +262,7 @@ Create `repositories/game.py` and `repositories/move.py` with the query function
 
 1. Create `app/repositories/game.py` with `get_by_code(db, code)`, `get_by_code_for_update(db, code)`, `code_exists(db, code)`, and `add(db, game)` (calls `db.add` and `db.flush()`; it does **not** commit).
 2. Create `app/repositories/move.py` with `add(db, move)`, `list_for_game(db, game_id)` ordered by `move_number`, and `count_for_game(db, game_id)`.
-3. Leave `list_finished_for_user` as a TODO for S3-13, or add it now if you prefer.
+3. Leave `list_finished_for_user` as a TODO for S4-01, or add it now if you prefer.
 4. Add `tests/test_repositories.py` with one test that adds a game and finds it by code, and one that adds two moves and lists them in order.
 5. Check your work: `pytest tests/test_repositories.py -v` passes.
 
@@ -369,7 +360,7 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ### New here: naming every way an action can fail
 
-Before writing the game services, list every reason a request can be refused and give each one an **exception class**. Services raise them; routers turn them into HTTP responses (per route this week, through one global handler in S3-14). Each error carries a short machine-readable **code** that the Flutter app uses in Sprint 4 to show the right message.
+Before writing the game services, list every reason a request can be refused and give each one an **exception class**. Services raise them; routers turn them into HTTP responses (per route this week, through one global handler in S4-02). Each error carries a short machine-readable **code** that the Flutter app uses in Sprint 4 to show the right message.
 
 | Exception | Code | HTTP | When |
 | --------- | ---- | ---- | ---- |
@@ -399,7 +390,7 @@ Extend `services/errors.py` with the game errors above, each with `code` and `st
 
 ### Stay in scope
 
-- Leave the global exception handler for S3-14; this week, routers catch errors themselves.
+- Leave the global exception handler for S4-02; this week, routers catch errors themselves.
 - Keep `fastapi` out of this module; `status_code` is a plain `int`.
 
 ### Hints
@@ -531,7 +522,7 @@ Implement `POST /api/games/{code}/join` that makes the caller player O and start
 
 ### Stay in scope
 
-- Leave matchmaking and open-game lists to stretch S3-S2.
+- Leave matchmaking and open-game lists to stretch S3-S1.
 - Do not let a third user replace player O.
 
 ### Hints
@@ -732,8 +723,8 @@ Extend `submit_move` to detect wins and draws and finish the game. Your delivera
 
 ### Stay in scope
 
-- Leave history and stats to S3-13.
-- Leave forfeits to stretch S3-S3.
+- Leave history and stats to S4-01.
+- Leave forfeits to stretch S3-S2.
 
 ### Hints
 
@@ -920,7 +911,7 @@ Write API tests for every row of the table above and assert that the board did n
 1. Create `tests/test_rule_violations.py` using the `new_game` and `play` helpers.
 2. Write one test per table row. For `422`, parametrize over `-1`, `9`, and a missing body.
 3. After each refused move, fetch the game and assert the `board` and `current_turn` are unchanged.
-4. Until S3-14 lands, assert only the status code. After S3-14, also assert the `code` field (come back and add it).
+4. Until S4-02 lands, assert only the status code. After S4-02, also assert the `code` field (come back and add it).
 5. Check your work: `pytest tests/test_rule_violations.py -v` passes. Temporarily remove the turn check in `services/moves.py` and confirm tests fail; restore it.
 
 ### Stay in scope
@@ -948,71 +939,57 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S3-13 — Player history and stats API
+## S3-13 — Sprint 3 demo notes
 
 | Field          | Value |
 | -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | 3 |
+| **Type**       | docs |
+| **Week**       | 2 |
 | **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S3-11 |
+| **Estimate**   | S |
+| **Depends on** | S3-11, S3-12 |
 
-### New here: read models and aggregation
+### New here: demo notes as a checkpoint
 
-The history screen in Sprint 4 needs a different shape than the game state: a list of finished games **from one player's point of view** ("you won against bob") plus totals. This is a **read model**—a response built for one screen. You compute it from the same tables; no new table is needed.
+A **demo note** is a short, repeatable script for showing the sprint's result: the steps, the expected status codes, and anything that surprised you. It proves the sprint is done, and next sprint's work starts from it. Sprint 4 turns these notes into the full Milestone 1 demo (S4-05), so write them so a classmate could follow them without you.
 
-```json
-{
-  "player": {"id": 1, "username": "alice"},
-  "stats": {"played": 5, "wins": 3, "losses": 1, "draws": 1},
-  "games": [
-    {"code": "K7Q2MD", "opponent": {"id": 2, "username": "bob"},
-     "your_symbol": "X", "outcome": "win", "finished_at": "..."}
-  ]
-}
-```
-
-Keep the "turn rows into stats" step a **pure function** (`summarize(games, user_id)`) so it is easy to unit test. Access rule: a user may read only **their own** history; another `player_id` returns `404`.
+In `/docs`, the **Authorize** button stores a token for all requests. Switching user means logging in as the other user and authorizing again.
 
 **Docs & tutorials:**
 
-- [SQLAlchemy — ORM querying guide](https://docs.sqlalchemy.org/en/20/orm/queryguide/select.html) — `or_` filters and ordering
-- [SQLAlchemy — Relationship loading techniques](https://docs.sqlalchemy.org/en/20/orm/queryguide/relationships.html) — `selectinload` to avoid one query per game
-- [FastAPI — Query parameters](https://fastapi.tiangolo.com/tutorial/query-params/) — an optional `limit`
+- [FastAPI — Interactive API docs](https://fastapi.tiangolo.com/tutorial/first-steps/#interactive-api-docs) — using `/docs`
+- [FastAPI — OAuth2 with password and Bearer](https://fastapi.tiangolo.com/tutorial/security/simple-oauth2/) — how the Authorize button works
 
 ### Your task
 
-Implement `GET /api/players/{player_id}/history` returning the caller's finished games and win/loss/draw stats. Your deliverable is the history endpoint the Sprint 4 history screen uses.
+Write the Sprint 3 demo notes for a full game played in `/docs`. Your deliverable is `docs/demos/sprint-03.md`.
 
 ### Instructions
 
-1. In `repositories/game.py`, add `list_finished_for_user(db, user_id, limit)` returning finished games where the user is X or O, newest `finished_at` first, with players loaded via `selectinload`.
-2. In `app/schemas/history.py`, add `PlayerStats`, `HistoryEntry` (`code`, `opponent`, `your_symbol`, `outcome` = `win`/`loss`/`draw`, `finished_at`), and `PlayerHistory`.
-3. Add `PlayerNotFoundError` (code `player_not_found`, status `404`) to `services/errors.py`. In `app/services/history.py`, add a pure `summarize(games, user_id) -> tuple[PlayerStats, list[HistoryEntry]]` and `get_history(db, player_id, user, limit=50) -> PlayerHistory` that raises `PlayerNotFoundError` when `player_id != user.id`.
-4. Create `app/api/players.py` with `router = APIRouter(prefix="/api/players", tags=["players"])` and `GET /{player_id}/history`. Register it in `main.py`.
-5. Add tests: after one win and one draw, Alice sees `played 2, wins 1, draws 1`; Bob sees `losses 1, draws 1`; Alice asking for Bob's id gets `404`; unfinished games are not listed.
-6. Check your work: call the endpoint in `/docs` for your user id from `/api/auth/me`.
+1. Create `docs/demos/sprint-03.md` with **Prerequisites** (database up, `alembic upgrade head`, Uvicorn running) and the demo flow from "What success looks like".
+2. For each step, write the request (method, path, body), the user it runs as, and the expected status code and `code` value.
+3. Add a short **Notes** section: anything that behaved differently from `docs/design/api-contract.md`. Sprint 4 updates the API reference from this list.
+4. Link the notes from the README under a **Demos** heading.
+5. Check your work: follow the notes from a fresh database and every step behaves as written.
 
 ### Stay in scope
 
-- Leave the leaderboard (all players ranked) to stretch S3-S1.
-- Do not add a stats table; compute from `games`.
+- Leave the Bruno collection to S4-04 and the API reference to S4-05.
+- Do not add new endpoints while writing the demo.
 
 ### Hints
 
-- Without `selectinload`, listing 50 games triggers 100 extra queries for player names—watch the logs with `echo=True` once to see it.
+- Use three demo users (alice, bob, carol) with simple, made-up passwords that you use nowhere else.
 
 ### Acceptance criteria
 
-- [ ] The endpoint returns only finished games where the caller played, newest first
-- [ ] Stats match the listed games
-- [ ] Asking for another player's history returns `404`
-- [ ] Stats computation is a pure function with a unit test
+- [ ] Every "What success looks like" step is in the notes with its expected status code
+- [ ] Differences from the API contract are listed
+- [ ] The README links to the notes
 
 ### Suggested paths
 
-`backend/app/api/players.py`, `backend/app/services/history.py`, `backend/app/schemas/history.py`, `backend/app/repositories/game.py`, `backend/app/services/errors.py`, `backend/tests/test_history.py`
+`docs/demos/sprint-03.md`, `README.md`
 
 ### Commit
 
@@ -1020,318 +997,11 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S3-14 — Consistent error responses
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | 3 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S3-13 |
-
-### New here: global exception handlers
-
-Right now each route catches domain errors and builds an `HTTPException`. That is repetitive, and it is easy to forget one. FastAPI lets you register an **exception handler**: one function that turns every `DomainError` into a JSON response. Routes become shorter, and every error has the same shape.
-
-```json
-{"detail": "It is not your turn.", "code": "not_your_turn"}
-```
-
-`detail` matches FastAPI's default shape (so `422` and `401` responses still look familiar); `code` is the stable, machine-readable part that the Flutter app switches on in S4-02. Never change a code once the client uses it.
-
-**Docs & tutorials:**
-
-- [FastAPI — Install custom exception handlers](https://fastapi.tiangolo.com/tutorial/handling-errors/#install-custom-exception-handlers) — `@app.exception_handler`
-- [RFC 9457 — Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457) — background on structured error bodies
-
-### Your task
-
-Add one exception handler for `DomainError`, remove the per-route `try`/`except` blocks, and document the error format. Your deliverable is a consistent error format across the API.
-
-### Instructions
-
-1. In `app/schemas/error.py`, define `ErrorResponse` (`detail: str`, `code: str`).
-2. In `app/main.py`, register `@app.exception_handler(DomainError)` that returns `JSONResponse(status_code=exc.status_code, content={"detail": exc.message, "code": exc.code})`. For `InvalidCredentialsError`, also add the `WWW-Authenticate: Bearer` header.
-3. Remove the `try`/`except` blocks from `api/auth.py`, `api/games.py`, `api/players.py`, and `api/deps.py`; let domain errors propagate.
-4. Add `responses={404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}}` to the game routes so `/docs` shows the error shape.
-5. Update S3-12's tests to assert `response.json()["code"]` for every `404` and `409`.
-6. Check your work: the full test suite passes, and an out-of-turn move in `/docs` shows the new body.
-
-### Stay in scope
-
-- Leave `422` validation errors in FastAPI's default format; the Flutter app treats them as "invalid input".
-- Do not expose stack traces or SQL errors in responses.
-
-### Hints
-
-- Search for `HTTPException` in `app/`; after this ticket it should appear only where no domain error fits.
-
-### Acceptance criteria
-
-- [ ] Every `DomainError` produces `{"detail": ..., "code": ...}` with the right status
-- [ ] Routers no longer catch domain errors themselves
-- [ ] Error codes are asserted in the rule violation tests
-- [ ] `/docs` shows `ErrorResponse` for game routes
-
-### Suggested paths
-
-`backend/app/main.py`, `backend/app/schemas/error.py`, `backend/app/api/games.py`, `backend/app/api/auth.py`, `backend/app/api/players.py`, `backend/app/api/deps.py`, `backend/tests/test_rule_violations.py`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S3-14` in the message, for example `S3-14: short summary`. Never commit `.env` or secrets.
-
----
-
-## S3-15 — Backend CI with GitHub Actions
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | chore |
-| **Week**       | 3 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S3-12 |
-
-### New here: continuous integration
-
-**Continuous integration (CI)** runs your tests automatically on every push and pull request, on a clean machine. It catches "works on my machine" problems—a missing package in `requirements.txt`, a migration that only works on your database—before they reach `main`.
-
-A **GitHub Actions workflow** is a YAML file in `.github/workflows/`. A **service container** starts PostgreSQL next to the job, so your tests run against a real database just like locally.
-
-```text
-push / PR → checkout → setup Python → pip install → create test DB → alembic upgrade head → pytest
-                         services: postgres:16
-```
-
-CI has no `.env` file; settings come from the workflow's `env:` block, and `JWT_SECRET` can be a throwaway test value.
-
-**Docs & tutorials:**
-
-- [GitHub Actions quickstart](https://docs.github.com/en/actions/writing-workflows/quickstart) — first workflow
-- [Building and testing Python](https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-python) — `setup-python`, pip cache
-- [Creating PostgreSQL service containers](https://docs.github.com/en/actions/use-cases-and-examples/using-containerized-services/creating-postgresql-service-containers) — the `services:` block
-
-### Your task
-
-Create `.github/workflows/backend-ci.yml` that runs migrations and the full pytest suite against PostgreSQL on every push and PR. Your deliverable is a green CI badge in the README.
-
-### Instructions
-
-1. Create the workflow with triggers `push` and `pull_request`, filtered to `paths: ["backend/**", ".github/workflows/backend-ci.yml"]`.
-2. Add a `postgres:16` service with `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB=tictactoe`, port `5432:5432`, and health check options.
-3. Set job `env`: `DATABASE_URL`, `TEST_DATABASE_URL` (database `tictactoe_test`), `JWT_SECRET`, `CORS_ORIGINS='["http://localhost:5000"]'`, `APP_ENV=test`. Use `defaults.run.working-directory: backend`.
-4. Steps: `actions/checkout`, `actions/setup-python` (3.12, `cache: pip`), `pip install -r requirements.txt`, create the test database with `psql` (`PGPASSWORD=... psql -h localhost -U ... -c "CREATE DATABASE tictactoe_test;"`), `alembic upgrade head`, `pytest -v`.
-5. Push, open the **Actions** tab, and fix failures until green. Add the status badge to the README.
-6. Check your work: break a test on a branch and open a PR; CI fails. Fix it; CI passes.
-
-### Stay in scope
-
-- Leave the Flutter CI job to stretch S4-S1.
-- Leave deployment from CI to Sprint 5 (stretch S5-S2).
-- Do not store real secrets in the workflow; the test `JWT_SECRET` is not used anywhere else.
-
-### Hints
-
-- If `alembic upgrade head` fails only in CI, a migration depends on something that exists only in your local database—fix the migration, not the CI.
-
-### Acceptance criteria
-
-- [ ] CI runs on push and PR for backend changes
-- [ ] CI applies all migrations to an empty database, then runs all tests
-- [ ] The README shows the CI status badge
-- [ ] No real secrets appear in the workflow file
-
-### Suggested paths
-
-`.github/workflows/backend-ci.yml`, `README.md`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S3-15` in the message, for example `S3-15: short summary`. Never commit `.env` or secrets.
-
----
-
-## S3-16 — Bruno API collection
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | chore |
-| **Week**       | 3 |
-| **Priority**   | Should |
-| **Estimate**   | M |
-| **Depends on** | S3-13 |
-
-### New here: API clients and environments
-
-**Bruno** (or Postman) saves HTTP requests so you can replay a whole flow with a few clicks. Bruno stores each request as a plain text `.bru` file, so the collection lives in Git next to the code. **Environments** hold variables such as `baseUrl`; you add a `cloud` environment in S5-10. Small **scripts** can copy values from one response into variables, for example saving Alice's token after login.
-
-```javascript
-// post-response script on "Login alice"
-bru.setVar("aliceToken", res.body.access_token);
-```
-
-**Docs & tutorials:**
-
-- [Bruno documentation](https://docs.usebruno.com/) — collections, environments, scripts
-- [Postman — Learning center](https://learning.postman.com/docs/) — the same ideas if you prefer Postman
-
-### Your task
-
-Create a Bruno collection in `api-collection/` that plays the full Milestone 1 demo with two users. Your deliverable is a collection anyone can run against their local API.
-
-### Instructions
-
-1. Create a collection in `api-collection/` with a `local` environment: `baseUrl = http://localhost:8000`, plus empty variables `aliceToken`, `bobToken`, `carolToken`, `gameCode`.
-2. Add requests in order: Health; Register alice, bob, carol; Login alice, bob, carol (save tokens with a script; login uses form-urlencoded body); Create game (save `gameCode`); Join as bob; Bob moves first (expect 409); a sequence of moves to an X win; Extra move (expect 409); Carol views game (expect 404); Move history; Alice history.
-3. Add simple assertions (`res.status`) to each request.
-4. Document how to open and run the collection in the README.
-5. Check your work: reset your database (`docker compose down -v`, start, `alembic upgrade head`), start the API, and run the whole collection; all assertions pass.
-
-### Stay in scope
-
-- Leave the `cloud` environment for S5-10.
-- Do not commit real passwords for real accounts; use demo passwords only.
-
-### Hints
-
-- Register requests fail with `409` on a second run; either reset the database first or accept `201 or 409` in their assertions.
-
-### Acceptance criteria
-
-- [ ] The collection is committed in `api-collection/`
-- [ ] Running it top to bottom reproduces the Milestone 1 demo
-- [ ] Tokens and the game code flow between requests through variables
-
-### Suggested paths
-
-`api-collection/`, `README.md`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S3-16` in the message, for example `S3-16: short summary`. Never commit `.env` or secrets.
-
----
-
-## S3-17 — API reference and Milestone 1 demo
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | docs |
-| **Week**       | 3 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S3-14, S3-15 |
-
-### New here: documenting an API you actually built
-
-Your Sprint 1 contract was a plan. Now the API exists, and some details changed (error codes, `your_symbol`, history shape). FastAPI's `/docs` is always accurate for **shapes**, but it does not explain **rules**: who may see a game, why `404` instead of `403`, what happens on a draw. A short hand-written reference explains those, and Sprint 4 builds the client from it.
-
-**Docs & tutorials:**
-
-- [FastAPI — Metadata and docs URLs](https://fastapi.tiangolo.com/tutorial/metadata/) — descriptions and tags in OpenAPI
-- [FastAPI — Path operation configuration](https://fastapi.tiangolo.com/tutorial/path-operation-configuration/) — `summary` and `description` per route
-
-### Your task
-
-Turn the API contract into an accurate API reference and write the Milestone 1 demo script. Your deliverable is `docs/api.md`, `docs/demos/sprint-03-milestone-1.md`, and route summaries in `/docs`.
-
-### Instructions
-
-1. Copy `docs/design/api-contract.md` to `docs/api.md` and update it to match the real API: every endpoint, request, response, status code, and error code. Keep the contract file as the original design.
-2. Add a **Rules** section: game states, who may view and join, move validation order, and what happens when a game ends.
-3. Add `summary=` and a one-line `description=` to every route so `/docs` reads well.
-4. Write `docs/demos/sprint-03-milestone-1.md` following "What success looks like" step by step, using the Bruno collection (or `/docs` if you skipped S3-16), with the expected status codes.
-5. Update the README: link `docs/api.md`, mention the new endpoints, and the CI badge from S3-15.
-6. Check your work: a classmate runs the demo from your write-up without help and every step behaves as documented.
-
-### Stay in scope
-
-- Leave architecture and deployment docs to Sprint 6 (S6-08, S6-09).
-
-### Hints
-
-- Paste one real response per endpoint from `/docs` instead of writing JSON by hand.
-
-### Acceptance criteria
-
-- [ ] `docs/api.md` matches the running API, including error codes
-- [ ] The Rules section explains access and move validation
-- [ ] Every route has a summary in `/docs`
-- [ ] The Milestone 1 demo write-up runs from a fresh clone
-
-### Suggested paths
-
-`docs/api.md`, `docs/demos/sprint-03-milestone-1.md`, `backend/app/api/games.py`, `backend/app/api/players.py`, `backend/app/api/auth.py`, `README.md`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S3-17` in the message, for example `S3-17: short summary`. Never commit `.env` or secrets.
-
----
-
 ## Stretch tickets
 
 Optional extras after Must/Should. Same ticket shape; skip them if you are out of time.
 
-## S3-S1 — Leaderboard API
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | — |
-| **Priority**   | Stretch |
-| **Estimate**   | M |
-| **Depends on** | S3-13 |
-
-### New here: aggregate queries with GROUP BY
-
-A **leaderboard** ranks all players by wins. Doing that in Python would load every game; doing it in SQL with `GROUP BY` and `COUNT` lets PostgreSQL return just the top rows. SQLAlchemy writes these with `func.count()`, `case()`, and `group_by()`.
-
-**Docs & tutorials:**
-
-- [SQLAlchemy — Working with SQL functions](https://docs.sqlalchemy.org/en/20/tutorial/data_select.html#working-with-sql-functions) — `func.count`, `group_by`
-- [PostgreSQL — Aggregate functions](https://www.postgresql.org/docs/current/functions-aggregate.html) — `count`, `FILTER`
-
-### Your task
-
-Implement `GET /api/leaderboard` returning the top 10 players by wins with their wins, draws, losses, and games played. Your deliverable is a leaderboard endpoint for the optional screen in S6-S3.
-
-### Instructions
-
-1. Add `app/schemas/leaderboard.py` with `LeaderboardEntry` (`rank`, `username`, `wins`, `draws`, `losses`, `played`).
-2. Add `repositories/leaderboard.py` with one aggregate query over finished games (count wins via `winner_id`, draws via `result = 'draw'`).
-3. Add `services/leaderboard.py` that assigns ranks (ties by fewer losses, then username) and `api/leaderboard.py` with `GET /api/leaderboard` (logged-in users only).
-4. Add a test with three players and known results.
-5. Check your work: call the endpoint after a few games in Bruno.
-
-### Stay in scope
-
-- Leave the Flutter leaderboard screen to S6-S3.
-- Do not add a cached stats table.
-
-### Hints
-
-- Players with zero finished games can be left out.
-
-### Acceptance criteria
-
-- [ ] `GET /api/leaderboard` returns at most 10 ranked entries
-- [ ] Counts are computed in one SQL query
-- [ ] Only usernames and counts are exposed
-
-### Suggested paths
-
-`backend/app/api/leaderboard.py`, `backend/app/services/leaderboard.py`, `backend/app/repositories/leaderboard.py`, `backend/app/schemas/leaderboard.py`, `backend/tests/test_leaderboard.py`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S3-S1` in the message, for example `S3-S1: short summary`. Never commit `.env` or secrets.
-
----
-
-## S3-S2 — Open games list
+## S3-S1 — Open games list
 
 | Field          | Value |
 | -------------- | ----- |
@@ -1382,11 +1052,11 @@ Implement `GET /api/games?status=waiting` returning up to 20 waiting games creat
 
 ### Commit
 
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S3-S2` in the message, for example `S3-S2: short summary`. Never commit `.env` or secrets.
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S3-S1` in the message, for example `S3-S1: short summary`. Never commit `.env` or secrets.
 
 ---
 
-## S3-S3 — Forfeit game
+## S3-S2 — Forfeit game
 
 | Field          | Value |
 | -------------- | ----- |
@@ -1436,7 +1106,7 @@ Implement `POST /api/games/{code}/forfeit` that lets a player give up an `in_pro
 
 ### Commit
 
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S3-S3` in the message, for example `S3-S3: short summary`. Never commit `.env` or secrets.
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S3-S2` in the message, for example `S3-S2: short summary`. Never commit `.env` or secrets.
 
 ---
 
@@ -1444,4 +1114,4 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 - Index: [../README.md](../README.md)
 - Previous tickets: [sprint-02-tickets.md](sprint-02-tickets.md)
-- Next tickets: [sprint-04-tickets.md](sprint-04-tickets.md) (Flutter game client)
+- Next tickets: [sprint-04-tickets.md](sprint-04-tickets.md) (Milestone 1 and app login)

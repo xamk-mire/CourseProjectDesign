@@ -92,10 +92,11 @@ Widgets never create a `Dio` instance or call URLs. They read state from a provi
 | Register, login, JWT | Sprint 2 |
 | Game rules (win and draw detection) | Sprint 2 (pure module), Sprint 3 (API) |
 | Games, moves, joining, history | Sprint 3 |
-| Login screens, game board, polling | Sprint 4 |
+| Login and register screens | Sprint 4 |
+| Game board, polling, history screen | Sprint 5 |
 | Backend Dockerfile and API container | Sprint 5 |
-| Cloud deployment (Render, Neon) | Sprint 5 |
-| CI with GitHub Actions | Sprint 3 |
+| Cloud deployment (Render, Neon) | Sprint 6 |
+| CI with GitHub Actions | Sprint 4 |
 | Fancy graphics, animations, sound | **Never Must** |
 
 ### Week-by-week map
@@ -253,7 +254,7 @@ Write `docs/design/data-model.md` with an ER diagram and a column table for `use
 
 ### Stay in scope
 
-- Leave the leaderboard and profile tables out; they are stretch work (S3-S1) and can use these tables.
+- Leave the leaderboard and profile tables out; they are stretch work (S4-S1) and can use these tables.
 - Do not write SQL or SQLAlchemy code yet; that is S2-03 and S3-01.
 
 ### Hints
@@ -507,7 +508,7 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ### New here: health checks and layered routes
 
-A **health endpoint** is a tiny route (`GET /health`) that answers "is this process up?" Render uses it in Sprint 5 to decide whether a deploy succeeded, and your Flutter app uses it in S1-11 to show whether the backend is reachable.
+A **health endpoint** is a tiny route (`GET /health`) that answers "is this process up?" Render uses it in Sprint 6 to decide whether a deploy succeeded, and your Flutter app uses it in S1-11 to show whether the backend is reachable.
 
 Even for one line of logic, practice the layered flow: the **router** in `api/` receives the request, calls a **service** function, and returns a **schema**. This is the same shape as every game endpoint in Sprint 3.
 
@@ -714,7 +715,7 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 **pytest** finds files named `test_*.py`, runs every function named `test_*`, and reports which `assert` statements failed. A **smoke test** is the smallest check that the app starts and answers.
 
-FastAPI's **`TestClient`** calls your app in memory—no running server needed—so tests are fast and repeatable. In Sprint 2 you add database fixtures; in Sprint 3 CI runs these tests on every push.
+FastAPI's **`TestClient`** calls your app in memory—no running server needed—so tests are fast and repeatable. In Sprint 2 you add database fixtures; in Sprint 4 CI runs these tests on every push.
 
 ```python
 client = TestClient(app)
@@ -741,7 +742,7 @@ Add `backend/tests/test_health.py` that checks `GET /health`. Your deliverable i
 ### Stay in scope
 
 - Leave database fixtures and `conftest.py` for S2-04.
-- Leave CI for S3-15.
+- Leave CI for S4-03.
 
 ### Hints
 
@@ -810,8 +811,8 @@ Create the Flutter project in `app/` with a Material 3 theme, the target folder 
 ### Stay in scope
 
 - Leave the HTTP call to S1-11.
-- Leave login, register, and game screens for Sprint 4.
-- Do not add `shared_preferences` yet; S4-03 adds it.
+- Leave login and register screens for Sprint 4; leave the game board for Sprint 5.
+- Do not add `shared_preferences` yet; S4-08 adds it.
 
 ### Hints
 
@@ -880,8 +881,8 @@ Make the home screen call `GET /health` through the Flutter layers and show "API
 
 ### Stay in scope
 
-- Leave the auth interceptor and token header for S4-05.
-- Leave a configurable API URL for S5-04 and `--dart-define` for S6-01.
+- Leave the auth interceptor and token header for S4-10.
+- Leave a configurable API URL for S6-06 and `--dart-define` for S7-01.
 
 ### Hints
 
@@ -1001,7 +1002,7 @@ Add Ruff to the backend with a small config and document lint and format command
 
 ### Stay in scope
 
-- Leave running Ruff in CI to S3-15 (add a step there if you did this ticket).
+- Leave running Ruff in CI to S4-03 (add a step there if you did this ticket).
 
 ### Hints
 

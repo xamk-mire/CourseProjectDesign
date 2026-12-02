@@ -1,36 +1,38 @@
-# Sprint 6 tickets — Cloud client, release, and final demo (Milestone 3)
+# Sprint 6 tickets — Cloud deployment and documentation (Milestone 3)
 
 Backlog for Sprint 6 ([index](../README.md)). Copy tickets into your issue tracker if you like; keep the IDs (`S6-01`, …) in branch and PR titles.
 
 ## Your task for Sprint 6
 
-The kiosk is set up downtown: the backend runs on Render and the scorebook lives in Neon. Now the cafe **opens online for everyone**. Guests should be able to install the app, open it, and play—without editing settings, without your laptop running, and without being confused when the free-tier server needs a moment to wake up.
+The cafe works and fits into a portable kiosk, but it still only exists on your own computer. In Sprint 6 you **rent a spot downtown**: the backend container goes to **Render** and the database to **Neon**. Then you give the app a small **settings screen** so any client can be pointed at the cloud, and you write the cafe's **guidebook**: how to set it up, how it is built, how it is deployed, and how to show it to others.
 
-In Week 1 you bake the cloud URL into the app at **build time**, make the app **patient with slow cold starts**, produce an installable **Android APK** and a **Windows build**, and run a careful **end-to-end test** with two installed clients against the cloud. In Week 2 you look back and **write it all up**: a security review, the architecture document, the final deployment guide and README, a rehearsed demo script, and a tagged **v1.0.0 release** with the builds attached.
+This sprint gets **three weeks**. Week 1 prepares **production settings**, creates the **Neon** database, runs the migrations there, deploys the container to **Render** from GitHub, and smoke-tests the public HTTPS URL. Week 2 adds the **settings screen** and writes the **deployment instructions** and the **architecture overview**. Week 3 finishes the **README setup instructions**, reviews the **API reference**, maps every brief deliverable to evidence in a **deliverables checklist**, and runs the final **two-client demo** against the cloud.
 
-At the end you reach **Milestone 3**: a functioning native game application communicating with a cloud-hosted FastAPI backend and PostgreSQL database—the final demonstration from the project brief.
+At the end you reach **Milestone 3**: two clients play the same game against a cloud-hosted FastAPI backend and PostgreSQL database, and the documentation the brief asks for is complete. Installable release builds are not part of the core; they are in the optional [Sprint 7](sprint-07-tickets.md).
 
 ```text
-flutter build apk     --release --dart-define=API_BASE_URL=https://<service>.onrender.com ──► app-release.apk ─┐
-flutter build windows --release --dart-define=API_BASE_URL=https://<service>.onrender.com ──► Release\*.zip   ─┤
-                                                                                                                ▼
-                                       GitHub Release v1.0.0 ◄── tag   Two installed clients ──HTTPS──► Render ──► Neon
+GitHub push ──► Render builds backend/Dockerfile
+                  └─ scripts/start.sh: alembic upgrade head ──► Neon PostgreSQL (sslmode=require)
+                                       uvicorn on $PORT ◄── HTTPS ── Bruno (cloud environment)
+                                                         ◄── HTTPS ── Flutter client A (settings: Render URL)
+                                                         ◄── HTTPS ── Flutter client B (settings: Render URL)
+docs/: deployment.md · architecture.md · api.md · deliverables.md · demo.md   +   README.md (setup)
 ```
 
 **Teaching rules:**
 
-- **The API URL is configuration, not code.** Release builds get it from `--dart-define`; the settings override (if you built S5-05) still wins.
-- **Never commit build outputs** (`build/`, `.apk`, `.zip`) to Git; attach them to the GitHub Release instead.
-- **Retry only safe requests automatically.** `GET` requests may be retried after a network error; `POST` requests (create game, submit move) must not be repeated silently.
-- **Docs describe what exists.** Every claim in the security review, architecture document, and README must match the code and the deployed service.
+- **One image everywhere.** Render builds the same `backend/Dockerfile` you run with Compose.
+- **Secrets live only in `.env` (local) and the Render dashboard (cloud).** Never in the Dockerfile, `docker-compose.yml`, the docs, or Git history.
+- **Every environment has its own secrets.** The production `JWT_SECRET` is generated fresh and never used locally.
+- **Clients reach the cloud through the settings screen.** The core app is run with `flutter run`; build-time URLs and release builds are optional (Sprint 7).
+- **Docs describe what exists.** Every command, URL, and diagram in the docs must match the code and the deployed service.
 
 ### Prerequisites from Sprint 5
 
-- The backend runs on Render at an HTTPS URL, connected to Neon, with migrations applied by `scripts/start.sh`.
-- The Bruno `cloud` environment (or documented `/docs` steps) plays a full game against the cloud.
-- `docker compose up --build` runs the full local stack.
-- `docs/deployment.md` exists as a draft.
-- The Flutter app plays and shows history against the local backend; `flutter test` passes.
+- `docker compose up --build` runs `db` and `api`, and the start script applies migrations.
+- Two clients play a full game against the Compose backend, and history works; `flutter test` passes.
+- The backend reads all configuration from `core/config.py`; `.env.example` is complete; CI is green.
+- The Bruno collection (or the documented `/docs` flow) plays a full game.
 
 If those are missing, finish [Sprint 5 tickets](sprint-05-tickets.md) first.
 
@@ -38,98 +40,108 @@ If those are missing, finish [Sprint 5 tickets](sprint-05-tickets.md) first.
 
 When you finish Sprint 6, you should be able to demo:
 
-1. A release APK installed on the Android emulator and a Windows release build, both built with the cloud URL, with no settings changed.
-2. Opening the app while the Render service is asleep shows "Waking up the server…" instead of an error, and then continues normally.
-3. Two players register (or log in) on the two installed clients, create and join a game by code, and play to a win and a draw against the cloud.
-4. Both players see the results in History.
-5. The GitHub repository has a `v1.0.0` release with the APK and the Windows zip attached and release notes listing the brief's deliverables.
-6. `docs/security.md`, `docs/architecture.md`, `docs/deployment.md`, and the README are complete and accurate.
-7. You present the project in about 10 minutes following `docs/demo-script.md`.
+1. `https://<your-service>.onrender.com/health` returns `{"status": "ok"}` over HTTPS, and the Render dashboard shows the latest commit deployed.
+2. In the Neon console, the tables `users`, `games`, `moves`, and `alembic_version` exist.
+3. The cloud smoke test (the Bruno `cloud` environment, or the documented `/docs` steps) plays a full game against Render.
+4. On two clients, the settings screen points at the Render URL and **Test connection** shows "API: ok".
+5. Two players register on the two clients, create and join a game by code, play to a win against the cloud, and see the result in History.
+6. The README's setup instructions, `docs/deployment.md`, and `docs/architecture.md` are complete and match the deployed system.
+7. `docs/deliverables.md` maps every brief deliverable to evidence and states that the installable build is optional (Sprint 7).
+8. You run the Milestone 3 demo following `docs/demo.md`.
 
-**Suggested demo flow:** show the architecture diagram → open the release page → start the two installed clients (server waking up) → register and log in → create and join → play to a win → show History → show the CI runs and the Render dashboard → walk through `domain/rules.py` and `services/moves.py` → mention one security trade-off.
+That demo completes the core course project. The optional Sprint 7 adds release builds and hardening.
+
+**Suggested demo flow:** show the architecture diagram → open the Render dashboard and the cloud `/health` → start two clients and point them at the cloud in settings → register and log in → create and join → play to a win → show History → show the Neon tables and the CI runs → open `docs/deliverables.md`.
 
 ### New tools & technologies
 
 | Tool / technology | Role in this sprint |
 | ----------------- | ------------------- |
-| **`--dart-define` / `String.fromEnvironment`** | Build-time configuration of the API URL |
-| **Dio timeouts and retry** | Coping with cold starts and slow networks |
-| **`flutter build apk` / `flutter build windows`** | Release builds |
-| **`adb`** | Installing the APK on the emulator |
-| **pytest-cov** | Coverage report for the backend tests |
-| **pip-audit** | Checking Python dependencies for known vulnerabilities |
-| **Mermaid (C4-style and sequence diagrams)** | Architecture documentation |
-| **GitHub Releases and tags** | Publishing v1.0.0 with downloadable builds |
+| **Render** | Hosts the backend container, builds from GitHub, provides HTTPS |
+| **Neon** | Managed serverless PostgreSQL |
+| **pydantic validators** | Production checks on settings (strong secret, URL format) |
+| **shared_preferences (settings)** | Saved API URL override and theme choice |
+| **Mermaid (flowcharts and sequence diagrams)** | Architecture diagrams that render on GitHub |
 
-*(Carried forward: everything from Sprints 1–5.)* See also the matching section in the [sprint index](../README.md).
+*(Carried forward: FastAPI, SQLAlchemy, Alembic, Docker, Docker Compose, Bruno, Flutter, Provider, Dio, GitHub Actions.)* See also the matching section in the [sprint index](../README.md).
 
 ### What you will learn
 
-- Configure a client app per environment at build time
-- Make a client resilient to slow or sleeping servers without hiding real errors
-- Build, install, and distribute Android and Windows release builds
-- Plan and record an end-to-end test across real clients and a real cloud
-- Review an application's security honestly, including accepted risks
-- Document architecture, deployment, and decisions for someone new to the project
-- Present a full-stack system clearly and handle a live demo going wrong
+- Separate development and production configuration
+- Create a managed PostgreSQL database and connect over SSL
+- Deploy a container from GitHub to a PaaS and read its logs
+- Smoke-test a deployment and reason about free-tier limits
+- Configure a client app at run time without rebuilding
+- Document setup, architecture, and deployment for someone new to the project
+- Prove what you delivered and present a full-stack system
 
 ### Where the work goes
 
 ```text
-app/lib/config.dart                    (S6-01)  build-time API URL
-app/config/cloud.json                  (S6-01)  public cloud URL for --dart-define-from-file
-app/lib/api/api_client.dart            (S6-02)  timeouts, retry for GET
-app/lib/providers/health_provider.dart (S6-02)  warm-up
-app/android/app/src/main/AndroidManifest.xml (S6-03)  INTERNET permission, app label
-docs/testing/e2e-cloud.md              (S6-05)
-docs/security.md                       (S6-06)
-docs/architecture.md                   (S6-08)
-docs/deployment.md                     (S6-09)
-docs/demo-script.md                    (S6-11)
-README.md                              (S6-10)
+backend/app/core/config.py              (S6-01)  production validation, DATABASE_URL normalization
+api-collection/environments/cloud.bru   (S6-05)
+app/lib/storage/settings_storage.dart   (S6-06)
+app/lib/providers/settings_provider.dart (S6-06)
+app/lib/screens/settings_screen.dart    (S6-07)
+docs/deployment.md                      (S6-02 notes, S6-08)
+docs/architecture.md                    (S6-09)
+README.md                               (S6-10)  setup instructions
+docs/api.md                             (S6-11)  reviewed against the cloud
+docs/deliverables.md                    (S6-12)
+docs/demo.md                            (S6-13)
 ```
 
 | Put this here | Not here |
 | ------------- | -------- |
-| The cloud URL (public) | `app/config/cloud.json` or the build command |
-| Retry and timeout policy | `api/` layer, not individual screens |
-| "Waking up" UI state | Providers and the auth gate |
-| Release binaries | GitHub Release assets |
-| Secrets | Still only `.env` and the Render dashboard |
+| Real production secrets | Render dashboard **only** |
+| Rules about which settings are valid | `core/config.py` |
+| The API URL a client uses | Settings screen (saved override) |
+| Step-by-step setup and deployment | `README.md`, `docs/deployment.md` |
+| How the system is built and why | `docs/architecture.md` |
+
+Do not bake `.env` into the image. Do not run `alembic upgrade head` from your laptop as the normal deploy step—the start script does it.
+
+### Flutter settings layering
+
+```text
+screens/settings_screen.dart → providers/settings_provider.dart → storage/settings_storage.dart
+                                       └─► ApiClient.setBaseUrl(...)
+```
 
 ### Out of scope (intentionally later)
 
 | Topic | When it arrives |
 | ----- | --------------- |
-| Google Cloud Run deployment | Stretch S6-S1 |
-| AI opponent | Stretch S6-S2 |
-| Leaderboard screen | Stretch S6-S3 (needs S3-S1) |
-| Publishing to Google Play or the Microsoft Store | **Never Must** |
-| iOS and macOS builds | **Do not build** (no Apple hardware required by the course) |
-| Paid hosting tiers to avoid cold starts | **Do not build** |
+| `--dart-define` API URL for builds | Optional Sprint 7 (S7-01) |
+| Cold-start and timeout handling in the app | Optional Sprint 7 (S7-02) |
+| Android and Windows release builds | Optional Sprint 7 (S7-03, S7-04) |
+| Cloud end-to-end test plan, security review, coverage | Optional Sprint 7 (S7-05 … S7-07) |
+| Detailed C4 diagrams, operations guide, v1.0.0 release | Optional Sprint 7 (S7-08 … S7-12) |
+| Google Cloud Run and Cloud SQL | Stretch S7-S1 (optional Sprint 7) |
+| Hosting the Flutter web build | **Never Must** |
+| Kubernetes, Terraform, multiple regions | **Do not build** |
 
 ### Week-by-week map
 
 | Week  | Focus | Ticket IDs | Checkpoint |
 | ----- | ----- | ---------- | ---------- |
-| **1** | Cloud URL, cold starts, release builds, end-to-end test | S6-01 … S6-05 | Two installed release builds play a full game against the cloud |
-| **2** | Security, coverage, documentation, demo, release | S6-06 … S6-12 | Final demo rehearsed; v1.0.0 published with builds and complete docs |
+| **1** | Production settings, Neon, migrations, Render, smoke test | S6-01 … S6-05 | Cloud `/health` is live; the smoke test plays a full game against the cloud |
+| **2** | Settings screen, deployment instructions, architecture overview | S6-06 … S6-09 | Two clients play against the cloud; deployment and architecture docs exist |
+| **3** | README setup, API reference review, deliverables checklist, final demo | S6-10 … S6-13 | **Milestone 3** demo rehearsed from `docs/demo.md` |
 
 ### How the tickets fit together
 
 ```text
-Week 1                                   Week 2
-────────                                 ────────
-S6-01 Build-time API URL                 S6-06 Security review
-S6-02 Cold start and timeout handling    S6-07 Backend coverage and final test pass
-S6-03 Android release APK                S6-08 Architecture document
-S6-04 Windows release build              S6-09 Deployment guide
-S6-05 Cloud end-to-end test              S6-10 Final README
-                                         S6-11 Demo script and rehearsal
-                                         S6-12 Version 1.0.0 release
+Week 1                                   Week 2                                   Week 3
+────────                                 ────────                                 ────────
+S6-01 Production settings                S6-06 Settings storage and provider      S6-10 Setup instructions in the README
+S6-02 Neon database                      S6-07 Settings screen                    S6-11 API reference review
+S6-03 Migrations on Neon                 S6-08 Deployment instructions            S6-12 Deliverables checklist and known limitations
+S6-04 Render web service                 S6-09 Architecture overview with diagrams S6-13 Final demo guide and Milestone 3 demo
+S6-05 Cloud smoke test
 ```
 
-Do **Must** tickets first, then **Should** (S6-07), then **Stretch** if you have time.
+Do **Must** tickets first, then **Should** (S6-11), then **Stretch** if you have time.
 
 **How to read each ticket:** **New here** explains the concept and lists **Docs & tutorials**. **Your task** states the deliverable. **Instructions** walk through the work. **Stay in scope** keeps later work out of this ticket. **Commit** means create a new Git commit when the ticket is done (ticket ID in the message).
 
@@ -137,85 +149,83 @@ Do **Must** tickets first, then **Should** (S6-07), then **Stretch** if you have
 
 | ID | Title | Week | Priority | Estimate |
 | -- | ----- | ---- | -------- | -------- |
-| [S6-01](#s6-01--build-time-api-url) | Build-time API URL | 1 | Must | S |
-| [S6-02](#s6-02--cold-start-and-timeout-handling) | Cold start and timeout handling | 1 | Must | M |
-| [S6-03](#s6-03--android-release-apk) | Android release APK | 1 | Must | M |
-| [S6-04](#s6-04--windows-release-build) | Windows release build | 1 | Must | M |
-| [S6-05](#s6-05--cloud-end-to-end-test) | Cloud end-to-end test | 1 | Must | M |
-| [S6-06](#s6-06--security-review) | Security review | 2 | Must | M |
-| [S6-07](#s6-07--backend-coverage-and-final-test-pass) | Backend coverage and final test pass | 2 | Should | S |
-| [S6-08](#s6-08--architecture-document) | Architecture document | 2 | Must | M |
-| [S6-09](#s6-09--deployment-guide) | Deployment guide | 2 | Must | M |
-| [S6-10](#s6-10--final-readme) | Final README | 2 | Must | S |
-| [S6-11](#s6-11--demo-script-and-rehearsal) | Demo script and rehearsal | 2 | Must | S |
-| [S6-12](#s6-12--version-100-release) | Version 1.0.0 release | 2 | Must | S |
-| [S6-S1](#s6-s1--google-cloud-run-deployment) | Google Cloud Run deployment | — | Stretch | L |
-| [S6-S2](#s6-s2--ai-opponent) | AI opponent | — | Stretch | L |
-| [S6-S3](#s6-s3--leaderboard-screen) | Leaderboard screen | — | Stretch | M |
+| [S6-01](#s6-01--production-settings) | Production settings | 1 | Must | M |
+| [S6-02](#s6-02--neon-database) | Neon database | 1 | Must | S |
+| [S6-03](#s6-03--migrations-on-neon) | Migrations on Neon | 1 | Must | S |
+| [S6-04](#s6-04--render-web-service) | Render web service | 1 | Must | M |
+| [S6-05](#s6-05--cloud-smoke-test) | Cloud smoke test | 1 | Must | S |
+| [S6-06](#s6-06--settings-storage-and-provider) | Settings storage and provider | 2 | Must | S |
+| [S6-07](#s6-07--settings-screen) | Settings screen | 2 | Must | M |
+| [S6-08](#s6-08--deployment-instructions) | Deployment instructions | 2 | Must | M |
+| [S6-09](#s6-09--architecture-overview-with-diagrams) | Architecture overview with diagrams | 2 | Must | M |
+| [S6-10](#s6-10--setup-instructions-in-the-readme) | Setup instructions in the README | 3 | Must | M |
+| [S6-11](#s6-11--api-reference-review) | API reference review | 3 | Should | S |
+| [S6-12](#s6-12--deliverables-checklist-and-known-limitations) | Deliverables checklist and known limitations | 3 | Must | M |
+| [S6-13](#s6-13--final-demo-guide-and-milestone-3-demo) | Final demo guide and Milestone 3 demo | 3 | Must | M |
+| [S6-S1](#s6-s1--render-blueprint) | Render blueprint | — | Stretch | S |
+| [S6-S2](#s6-s2--deploy-only-after-ci-passes) | Deploy only after CI passes | — | Stretch | S |
 
 ---
 
-## S6-01 — Build-time API URL
+## S6-01 — Production settings
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | feature |
 | **Week**       | 1 |
 | **Priority**   | Must |
-| **Estimate**   | S |
+| **Estimate**   | M |
 | **Depends on** | Sprint 5 complete |
 
-### New here: compile-time environment values
+### New here: failing fast on bad production config
 
-`--dart-define=API_BASE_URL=https://...` passes a value into the Dart compiler. In code, `const String.fromEnvironment('API_BASE_URL')` reads it; if you did not pass it, you get an empty string. The value is fixed inside the built app, so one command produces "the cloud build" and another "the local build" from the same code.
+Mistakes in production config are expensive: a weak `JWT_SECRET` lets anyone forge tokens; a wrong database URL makes every request fail. **Validators** in `Settings` catch these at startup, so a bad deploy fails immediately with a clear log line instead of running in a broken or insecure state.
 
-For longer configs, `--dart-define-from-file=config/cloud.json` reads the values from a JSON file. The cloud URL is **public**, so committing that file is fine—but never put secrets in it; anything compiled into an app can be extracted.
-
-The final priority order for the URL:
-
-| Source | Priority |
-| ------ | -------- |
-| Saved override from the settings screen (if S5-05 was built) | 1 |
-| `API_BASE_URL` from `--dart-define` | 2 |
-| Platform default (`10.0.2.2` / `localhost`) | 3 |
+| Check | Rule |
+| ----- | ---- |
+| `JWT_SECRET` when `APP_ENV=production` | At least 32 characters and not a placeholder like `change-me` |
+| `DATABASE_URL` | Accept `postgres://` or `postgresql://` (as Neon and others provide) and convert to `postgresql+psycopg://` |
+| `TEST_DATABASE_URL` | Optional; production does not have a test database |
+| `CORS_ORIGINS` | Explicit list; never `*` together with credentials |
 
 **Docs & tutorials:**
 
-- [String.fromEnvironment constructor](https://api.dart.dev/stable/dart-core/String/String.fromEnvironment.html) — reading defines
-- [Flutter CLI reference](https://docs.flutter.dev/reference/flutter-cli) — `--dart-define` and `--dart-define-from-file`
-- [Set up Flutter flavors for Android](https://docs.flutter.dev/deployment/flavors) — background on per-environment builds
+- [Pydantic — Validators](https://docs.pydantic.dev/latest/concepts/validators/) — `field_validator` and `model_validator`
+- [FastAPI — Settings and environment variables](https://fastapi.tiangolo.com/advanced/settings/) — settings per environment
+- [The Twelve-Factor App — Config](https://12factor.net/config) — config in the environment
 
 ### Your task
 
-Read `API_BASE_URL` at build time and use it in the URL resolution, with a committed `app/config/cloud.json`. Your deliverable is one command that runs or builds the app against the cloud.
+Add production validation and URL normalization to `Settings`, and document the production variables. Your deliverable is a backend that refuses to start with unsafe production settings.
 
 ### Instructions
 
-1. In `lib/config.dart`, add `const String kApiBaseUrlFromEnv = String.fromEnvironment('API_BASE_URL');` and a function `String resolveApiBaseUrl(String? override)` that applies the priority table.
-2. Use `resolveApiBaseUrl` wherever the base URL is chosen (`ApiClient` creation and `SettingsProvider` if present). "Reset to default" should now return to the `--dart-define` value when one exists.
-3. Create `app/config/cloud.json` with `{"API_BASE_URL": "https://<your-service>.onrender.com"}` and `app/config/local.json` with the local default for desktop.
-4. Add a unit test for `resolveApiBaseUrl` with and without an override (the define is empty in tests, so test the override and default branches).
-5. Check your work: `flutter run --dart-define-from-file=config/cloud.json` on Windows or Chrome logs in against the cloud without touching settings. A plain `flutter run` still uses the local backend.
+1. Make `test_database_url` optional (`str | None = None`) and have the test fixtures fail with a clear message if it is missing.
+2. Add a `field_validator("database_url")` that rewrites a `postgres://` or `postgresql://` prefix to `postgresql+psycopg://`.
+3. Add a `model_validator(mode="after")` that, when `app_env == "production"`, raises if `jwt_secret` is shorter than 32 characters or equals the `.env.example` placeholder.
+4. Add tests in `tests/test_config.py` constructing `Settings(...)` directly: URL normalization works; production with a weak secret raises; development with a weak secret is allowed.
+5. Add a **Production variables** table to `.env.example` comments: `APP_ENV=production`, `DATABASE_URL` (Neon), `JWT_SECRET` (generated), `ACCESS_TOKEN_EXPIRE_MINUTES`, `CORS_ORIGINS`.
+6. Check your work: run the container with `-e APP_ENV=production -e JWT_SECRET=short`; it exits with a validation error. With a 32+ character secret it starts.
 
 ### Stay in scope
 
-- Leave cold-start handling to S6-02 and release builds to S6-03 and S6-04.
-- Do not put tokens, passwords, or keys into `--dart-define`.
+- Leave rate limiting and other hardening ideas to the S7-06 security review.
+- Do not disable `/docs` unless you want to; if you do, make it a setting.
 
 ### Hints
 
-- For Chrome against the cloud, add your web origin (for example `http://localhost:5000`) to the Render `CORS_ORIGINS` variable.
+- Never print the secret in the error message—say "JWT_SECRET is too short", not its value.
 
 ### Acceptance criteria
 
-- [ ] `API_BASE_URL` from `--dart-define` is used when no override is saved
-- [ ] Priority order is implemented in one function with a test
-- [ ] `config/cloud.json` contains only the public URL
-- [ ] Running without defines still targets the local backend
+- [ ] Production refuses weak or placeholder JWT secrets at startup
+- [ ] `postgres://` and `postgresql://` URLs work without manual editing
+- [ ] `TEST_DATABASE_URL` is not required in production
+- [ ] Config tests pass and error messages never contain secret values
 
 ### Suggested paths
 
-`app/lib/config.dart`, `app/lib/api/api_client.dart`, `app/lib/providers/settings_provider.dart`, `app/config/cloud.json`, `app/config/local.json`, `app/test/config_test.dart`
+`backend/app/core/config.py`, `backend/tests/test_config.py`, `backend/tests/conftest.py`, `.env.example`
 
 ### Commit
 
@@ -223,66 +233,60 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-02 — Cold start and timeout handling
+## S6-02 — Neon database
 
 | Field          | Value |
 | -------------- | ----- |
-| **Type**       | feature |
+| **Type**       | chore |
 | **Week**       | 1 |
 | **Priority**   | Must |
-| **Estimate**   | M |
+| **Estimate**   | S |
 | **Depends on** | S6-01 |
 
-### New here: timeouts, retries, and honest waiting
+### New here: managed PostgreSQL
 
-A free Render service that has been idle needs a while to start. With the Sprint 1 settings (5-second connect timeout), the first request fails and the user sees "Cannot reach the server". The fix is a combination of three things:
+A **managed database** is PostgreSQL run by someone else: backups, upgrades, and hardware are their job. **Neon** is serverless PostgreSQL with a free tier: the database can scale to zero when idle and wakes on the next connection (the first query after a pause is slower).
 
-| Technique | Where | Rule |
-| --------- | ----- | ---- |
-| **Warm-up** | App start | Call `GET /health` with a long timeout (for example 90 s) and show "Waking up the server…" |
-| **Timeouts** | `ApiClient` | Reasonable connect and receive timeouts so a dead network fails eventually |
-| **Retry with backoff** | `ApiClient` | Retry `GET` requests up to 2 times after network errors (wait 1 s, then 3 s) |
+Neon gives you a **connection string** like `postgresql://user:password@ep-xxx.region.aws.neon.tech/neondb?sslmode=require`. `sslmode=require` means the connection is encrypted—required when the database is on the internet. Neon offers a **direct** and a **pooled** connection string; the direct one is the simplest choice for this project.
 
-Only `GET` is retried automatically. If a `POST /moves` timed out, the move may already be saved—retrying could send it twice. Instead, the game provider reloads the game to see the truth (as in S4-09).
+Check Neon's current free-tier limits and terms before you create the project.
 
 **Docs & tutorials:**
 
-- [dio package — BaseOptions](https://pub.dev/packages/dio) — `connectTimeout`, `receiveTimeout`
-- [Render — Deploy for free](https://render.com/docs/free) — why free instances spin down
-- [MDN — Idempotent methods](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent) — why `GET` is safe to retry and `POST` is not
+- [Neon — Sign up](https://neon.com/docs/get-started/signing-up) — creating a project
+- [Neon — Connect from any application](https://neon.com/docs/connect/connect-from-any-app) — connection strings
+- [Neon — Connect an SQLAlchemy application](https://neon.com/docs/guides/sqlalchemy) — SQLAlchemy specifics
 
 ### Your task
 
-Add a warm-up step at app start, sensible timeouts, and safe retries for `GET`. Your deliverable is an app that copes with a sleeping server instead of failing.
+Create a Neon project in a region close to your Render region and store its connection string safely. Your deliverable is an empty cloud database you can connect to.
 
 ### Instructions
 
-1. In `ApiClient`, set `connectTimeout: 15 s` and `receiveTimeout: 30 s`, and add a small retry interceptor that retries `GET` requests on connection errors and timeouts up to 2 times with 1 s and 3 s delays.
-2. In `HealthProvider`, add `warmUp()` that calls `/health` with a per-request timeout of about 90 s and exposes `isWakingUp`.
-3. In `AuthGate`, while `isWakingUp` is true and the request takes more than about 2 seconds, show a friendly screen: spinner plus "Waking up the server… this can take up to a minute." Run `warmUp()` before `AuthProvider.restore()`.
-4. If warm-up finally fails, show `ErrorView` with Retry (S4-14).
-5. During polling, if a request fails, double the polling interval up to 10 s; return to 2 s after a success.
-6. Check your work: wait until Render spins the service down (or suspend and resume it in the dashboard), open the app with the cloud URL, and see the waking-up screen followed by the normal flow. Turn on airplane mode in the emulator and confirm you get a clear error, not an endless spinner.
+1. Create a Neon account and a project named `tictactoe`, choosing a region in Europe (for example Frankfurt) so it is close to the Render region you pick in S6-04.
+2. Copy the **direct** connection string. Store it in a password manager or a local, gitignored file—**not** in the repository.
+3. Connect with DBeaver or pgAdmin (S2-12) or the Neon SQL editor and run `select version();`.
+4. Start `docs/deployment.md` with a few notes: the region, database name, and the free-tier limits you checked (no passwords). S6-08 turns the notes into a proper draft.
+5. Check your work: the query returns a PostgreSQL version string.
 
 ### Stay in scope
 
-- Do not retry `POST` requests automatically.
-- Do not keep the server awake with scheduled pings; free-tier behaviour is accepted (**Do not build**).
+- Leave creating tables to S6-03.
+- Leave Neon branching and preview databases out (**Never Must**).
 
 ### Hints
 
-- Show the waking-up message only after a short delay, so a fast, already-awake server does not flash the screen.
+- If the password ever leaks (for example in a screenshot or commit), reset it in the Neon console immediately and update Render.
 
 ### Acceptance criteria
 
-- [ ] A sleeping server shows "Waking up the server…" and then continues normally
-- [ ] Only `GET` requests are retried, with backoff and a limit
-- [ ] A truly unreachable server ends in a clear error with Retry
-- [ ] Polling slows down while failing and recovers afterwards
+- [ ] A Neon project exists in a European region
+- [ ] You can connect over SSL
+- [ ] The connection string is not in Git, issues, or screenshots
 
 ### Suggested paths
 
-`app/lib/api/api_client.dart`, `app/lib/api/retry_interceptor.dart`, `app/lib/providers/health_provider.dart`, `app/lib/screens/auth_gate.dart`, `app/lib/providers/game_provider.dart`
+`docs/deployment.md`
 
 ### Commit
 
@@ -290,64 +294,57 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-03 — Android release APK
+## S6-03 — Migrations on Neon
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | chore |
 | **Week**       | 1 |
 | **Priority**   | Must |
-| **Estimate**   | M |
+| **Estimate**   | S |
 | **Depends on** | S6-02 |
 
-### New here: debug vs release builds on Android
+### New here: one migration history, many databases
 
-A **debug** build is slow, large, and includes development helpers. A **release** build is optimized and is what users install. Two differences catch almost everyone:
+Your Alembic migrations are the single source of truth for the schema. The same files create the tables in your Compose volume, in CI, and on Neon. Running them once from your laptop now proves the connection string, SSL, and migrations all work **before** you add Render into the picture—so if something fails in S6-04, you know it is not the database.
 
-| Difference | Effect | Fix |
-| ---------- | ------ | --- |
-| The `INTERNET` permission is added automatically only in debug | The release app cannot reach any server | Add `<uses-permission android:name="android.permission.INTERNET"/>` to `src/main/AndroidManifest.xml` |
-| Cleartext HTTP was allowed only in the debug manifest (S1-11) | Release can use only `https://` | The cloud URL is HTTPS, so this is correct |
-
-Release APKs must be **signed**. The Flutter template signs release builds with the debug key, which is fine for installing on your own emulator or sharing with your teacher. Publishing to Google Play would need your own upload key (**Never Must** here).
+After this one manual check, the start script (S5-02) applies future migrations automatically on every deploy.
 
 **Docs & tutorials:**
 
-- [Build and release an Android app](https://docs.flutter.dev/deployment/android) — app name, permissions, signing, `flutter build apk`
-- [Android — Declare app permissions](https://developer.android.com/guide/topics/permissions/overview) — the `INTERNET` permission
-- [Android Debug Bridge (adb)](https://developer.android.com/tools/adb) — installing APKs
+- [Alembic tutorial](https://alembic.sqlalchemy.org/en/latest/tutorial.html) — `upgrade`, `current`, `history`
+- [Neon — Schema migration with Alembic](https://neon.com/docs/guides/sqlalchemy-migrations) — Alembic against Neon
 
 ### Your task
 
-Configure the Android app for release and build an APK that talks to the cloud backend. Your deliverable is `app-release.apk` installed and working on the emulator.
+Run `alembic upgrade head` against Neon from your machine and verify the tables. Your deliverable is a Neon database with the full schema.
 
 ### Instructions
 
-1. In `android/app/src/main/AndroidManifest.xml`, add the `INTERNET` permission and set `android:label="Tic-Tac-Toe"`.
-2. In `android/app/build.gradle(.kts)`, change `applicationId` from `com.example...` to your own reverse domain (for example `fi.<yourname>.tictactoe`) and set `versionName` to `1.0.0` through `pubspec.yaml` (`version: 1.0.0+1`).
-3. Build: `flutter build apk --release --dart-define-from-file=config/cloud.json`.
-4. Uninstall any debug version from the emulator, then install: `adb install build/app/outputs/flutter-apk/app-release.apk` (or drag the file onto the emulator window).
-5. Check your work: open the app from the emulator's app drawer (not from `flutter run`), see the waking-up screen if the server sleeps, register, and play a game against a second client.
+1. In a PowerShell terminal with the backend venv active, set the URL **only for this session**: `$env:DATABASE_URL = "<neon-connection-string>"` (macOS/Linux: `export DATABASE_URL=...`).
+2. Run `alembic upgrade head`, then `alembic current`.
+3. In the Neon SQL editor, list the tables and check the constraints on `moves` (`\d moves` in `psql`, or the console's table view).
+4. Close the terminal (or `Remove-Item Env:DATABASE_URL`) so later commands do not hit Neon by accident.
+5. Check your work: `users`, `games`, `moves`, and `alembic_version` exist on Neon, and `alembic current` shows the latest revision.
 
 ### Stay in scope
 
-- Leave the Windows build to S6-04 and the formal test run to S6-05.
-- Do not commit the APK; it is attached to the release in S6-12.
+- Leave deploying the API to S6-04.
+- Do not create demo data by hand in production; use the API.
 
 ### Hints
 
-- If the release app shows "Cannot reach the server" immediately while the debug app works, check the `INTERNET` permission first.
+- Environment variables override `.env` values in pydantic-settings, so the session variable wins without editing `.env`.
 
 ### Acceptance criteria
 
-- [ ] The release APK builds with the cloud URL
-- [ ] The installed app reaches the cloud and plays a full game
-- [ ] The app has its own `applicationId`, label, and version `1.0.0`
-- [ ] The APK is not committed to Git
+- [ ] All tables and constraints exist on Neon
+- [ ] `alembic current` on Neon shows the head revision
+- [ ] `.env` was not changed to the Neon URL
 
 ### Suggested paths
 
-`app/android/app/src/main/AndroidManifest.xml`, `app/android/app/build.gradle.kts`, `app/pubspec.yaml`
+`docs/deployment.md`
 
 ### Commit
 
@@ -355,7 +352,7 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-04 — Windows release build
+## S6-04 — Render web service
 
 | Field          | Value |
 | -------------- | ----- |
@@ -363,50 +360,63 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 | **Week**       | 1 |
 | **Priority**   | Must |
 | **Estimate**   | M |
-| **Depends on** | S6-02 |
+| **Depends on** | S6-03 |
 
-### New here: distributing a Windows desktop app
+### New here: platform as a service (PaaS)
 
-`flutter build windows --release` produces a folder, not a single file: `build\windows\x64\runner\Release\` contains the `.exe`, several `.dll` files, and a `data` folder. The app needs **the whole folder**. Zipping that folder is the simplest way to share it. On a computer without developer tools, the Microsoft Visual C++ Redistributable may be needed.
+**Render** is a PaaS: you connect a GitHub repository, and Render builds and runs your app, gives it an HTTPS URL, and redeploys on every push to `main`. You do not manage servers. Render can build your **Dockerfile** directly, so the cloud runs the same image you tested with Compose.
 
-The window title and executable name come from `windows/runner/main.cpp` and `windows/runner/Runner.rc`; change them from the project name to "Tic-Tac-Toe".
+| Render setting | Value for this project |
+| -------------- | ---------------------- |
+| Language / runtime | Docker |
+| Root directory | `backend` (Dockerfile path `./Dockerfile`) |
+| Instance type | Free |
+| Region | Same area as Neon (for example Frankfurt) |
+| Health check path | `/health` |
+| Environment | `APP_ENV`, `DATABASE_URL`, `JWT_SECRET`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `CORS_ORIGINS` |
+
+Free instances **spin down** after a period without traffic and take a while to start on the next request. That is fine for a course project; Sprint 6 handles it in the app. Check Render's current free-tier limits before you deploy.
 
 **Docs & tutorials:**
 
-- [Build and release a Windows desktop app](https://docs.flutter.dev/deployment/windows) — release builds and distribution
-- [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) — runtime needed on other PCs
+- [Render — Deploy a FastAPI app](https://render.com/docs/deploy-fastapi) — the basics
+- [Render — Docker on Render](https://render.com/docs/docker) — building from a Dockerfile
+- [Render — Environment variables and secrets](https://render.com/docs/configure-environment-variables) — setting secrets
+- [Render — Deploy for free](https://render.com/docs/free) — free-tier behaviour and limits
 
 ### Your task
 
-Build the Windows release with the cloud URL and package it as a zip. Your deliverable is `tictactoe-windows-1.0.0.zip` that runs from any folder.
+Create a Render web service that builds `backend/Dockerfile` from your GitHub repository and connects to Neon. Your deliverable is a live HTTPS backend.
 
 ### Instructions
 
-1. Set the window title in `windows/runner/main.cpp` and the product and file description in `windows/runner/Runner.rc` to "Tic-Tac-Toe".
-2. Build: `flutter build windows --release --dart-define-from-file=config/cloud.json`.
-3. Zip the contents of `build\windows\x64\runner\Release\`: `Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath tictactoe-windows-1.0.0.zip`.
-4. Extract the zip to a new folder outside the repository (for example your Desktop) and start the `.exe`.
-5. Check your work: the extracted app shows the right window title, reaches the cloud, and plays a game against the emulator APK from S6-03.
+1. Push `main` with all Sprint 5 changes. In Render, create a **Web Service** from your GitHub repository.
+2. Set runtime **Docker**, root directory `backend`, instance type **Free**, and a region close to Neon.
+3. Add environment variables: `APP_ENV=production`, `DATABASE_URL` (Neon string), `JWT_SECRET` (new: `python -c "import secrets; print(secrets.token_urlsafe(48))"`), `ACCESS_TOKEN_EXPIRE_MINUTES=60`, `CORS_ORIGINS=["http://localhost:5000"]`.
+4. Set the health check path to `/health` and create the service.
+5. Watch the deploy logs: build, then Alembic (no new migrations), then Uvicorn listening on Render's port.
+6. Check your work: open `https://<your-service>.onrender.com/health` and `/docs`. Push a small change (for example the API version) and watch Render redeploy automatically.
 
 ### Stay in scope
 
-- Leave MSIX installers and the Microsoft Store out (**Never Must**).
-- Do not commit the zip; it is attached to the release in S6-12.
+- Leave the full game test against the cloud to S6-05.
+- Leave the Render Blueprint file to stretch S6-S1.
+- Do not reuse your local `JWT_SECRET`.
 
 ### Hints
 
-- If you cannot build Windows apps on your machine, a Chrome client built with the cloud URL is an acceptable second client—write that down in S6-05.
+- If the deploy fails at startup, read the logs from the bottom: a settings validation error (S6-01) or a database connection error tells you exactly which variable is wrong.
 
 ### Acceptance criteria
 
-- [ ] The Windows release runs from an extracted zip outside the repository
-- [ ] It uses the cloud URL and plays a full game
-- [ ] The window title says "Tic-Tac-Toe"
-- [ ] The zip is not committed to Git
+- [ ] Render builds the backend from `backend/Dockerfile`
+- [ ] `/health` returns `ok` over HTTPS
+- [ ] All secrets are set in Render, not in the repository
+- [ ] Pushing to `main` triggers a new deploy
 
 ### Suggested paths
 
-`app/windows/runner/main.cpp`, `app/windows/runner/Runner.rc`
+`backend/Dockerfile`, `docs/deployment.md`
 
 ### Commit
 
@@ -414,60 +424,59 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-05 — Cloud end-to-end test
+## S6-05 — Cloud smoke test
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | test |
 | **Week**       | 1 |
 | **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S6-03, S6-04 |
+| **Estimate**   | S |
+| **Depends on** | S6-04 |
 
-### New here: manual end-to-end test plans
+### New here: smoke testing a deployment
 
-Automated tests prove the pieces work. An **end-to-end (E2E) test plan** proves the whole system works the way a real user meets it: installed apps, real network, real cloud. You write the plan as a table **before** testing, run it, and record pass or fail with notes. Bugs you find become fixes (with their own commits) before the release.
+A **smoke test** is a short, end-to-end check right after a deploy: "does the main flow work at all?" It does not replace your pytest suite; it catches deployment problems—wrong env vars, missing migrations, SSL issues—that unit tests cannot see.
 
-| Column | Example |
-| ------ | ------- |
-| ID | E2E-07 |
-| Steps | "Bob taps a cell when it is Alice's turn" |
-| Expected | "Nothing happens; banner says alice's turn" |
-| Result | Pass / Fail + note |
+Your Bruno collection already plays the whole Milestone 1 flow. A second **environment** pointing at the Render URL turns it into a cloud smoke test you can run after every deploy.
 
 **Docs & tutorials:**
 
-- [Android Emulator — Network and airplane mode](https://developer.android.com/studio/run/emulator-extended-controls) — simulating network problems
-- [Render — Logs](https://render.com/docs/logging) — matching client actions to server logs
+- [Bruno documentation](https://docs.usebruno.com/) — environments
+- [Render — Logs](https://render.com/docs/logging) — reading runtime logs while testing
 
 ### Your task
 
-Write and run an E2E test plan with the APK and Windows build against the cloud, and fix what fails. Your deliverable is `docs/testing/e2e-cloud.md` with recorded results.
+Add a `cloud` environment to the Bruno collection and run the full flow against Render. Your deliverable is a passing cloud smoke test and a short results note.
 
 ### Instructions
 
-1. Create `docs/testing/e2e-cloud.md` with the environment (app versions, Render deploy commit, date) and a table of at least 15 cases covering: register, duplicate username, login, wrong password, auto-login after restart, logout, create, join with lowercase code, wrong code, wrong-turn tap, taken-cell tap, X win, draw, history and stats, app backgrounded and resumed mid-game, server asleep at launch, network off during a game.
-2. Run every case with the APK (client A) and the Windows build (client B). Record results and short notes.
-3. For each failure, open a GitHub issue, fix it in a separate commit (reference the issue), rebuild, and rerun the case.
-4. Check your work: every case passes or has a written explanation accepted as a known limitation.
+1. In `api-collection/`, add an environment `cloud` with `baseUrl = https://<your-service>.onrender.com`. (If you skipped S4-04, write the same flow as numbered `/docs` steps.)
+2. Use cloud-only demo usernames (for example `demo_alice`, `demo_bob`) and demo passwords that you use nowhere else.
+3. Run the collection. Note the time of the first request if the service was asleep.
+4. In Neon, confirm the new rows in `users`, `games`, and `moves`.
+5. Write the results in `docs/demos/sprint-05.md`: date, deploy commit, pass/fail per step, and the cold-start time you observed.
+6. Check your work: every request in the collection passes against the cloud.
 
 ### Stay in scope
 
-- Leave writing up security risks to S6-06; note security-looking problems here and link them.
+- Leave the Flutter-against-cloud test with release builds to S7-05.
+- Do not load-test the free tier.
 
 ### Hints
 
-- Use fresh usernames for each run (for example `e2e1_alice`) so old data does not hide bugs.
+- If the first request times out, wait and retry—the free instance may still be waking up. S7-02 handles this in the app.
 
 ### Acceptance criteria
 
-- [ ] The plan has at least 15 cases covering the listed areas
-- [ ] Every case has a recorded result with date and build information
-- [ ] Failures were fixed or documented as known limitations
+- [ ] The full game flow passes against the Render URL
+- [ ] Data appears in Neon
+- [ ] Results and the observed cold-start time are written down
+- [ ] No real passwords are used or committed
 
 ### Suggested paths
 
-`docs/testing/e2e-cloud.md`
+`api-collection/environments/cloud.bru`, `docs/demos/sprint-05.md`
 
 ### Commit
 
@@ -475,70 +484,65 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-06 — Security review
+## S6-06 — Settings storage and provider
 
 | Field          | Value |
 | -------------- | ----- |
-| **Type**       | docs |
+| **Type**       | feature |
 | **Week**       | 2 |
 | **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S6-05 |
+| **Estimate**   | S |
+| **Depends on** | Sprint 5 complete |
 
-### New here: threat-driven security reviews
+### New here: runtime configuration in a client app
 
-A **security review** walks through the system asking "what could go wrong, and what stops it?" The **OWASP API Security Top 10** is a good checklist. The honest part matters most: every real system has **accepted risks**. Writing them down—with the reason and a mitigation idea—is better than pretending they do not exist.
+Until now the API address came from `config.dart`'s platform default. Soon the same installed app must reach a **cloud** URL, and during the demo you may want to switch between local and cloud without rebuilding. A **saved override** solves that: if the user saved a URL, use it; otherwise use the default.
 
-| Area | Questions |
-| ---- | --------- |
-| Authentication | How are passwords stored? How long do tokens live? What if a token leaks? |
-| Authorization | Can user A read or change user B's game? Where is that tested? |
-| Input validation | What stops `position: 42` or a 10 000-character username? |
-| Secrets | Where do `JWT_SECRET` and the database password live? Were they ever committed? |
-| Transport | Is every cloud request HTTPS? |
-| Client storage | What is stored on the device, and is it encrypted? |
-| Abuse | What stops someone from guessing passwords quickly? |
-| Dependencies | Do any packages have known vulnerabilities? |
+| Source | Priority | Arrives in |
+| ------ | -------- | ---------- |
+| Saved override (settings screen) | Highest | S6-06 / S6-07 |
+| Build-time `--dart-define=API_BASE_URL` | Middle | S7-01 |
+| Platform default (`10.0.2.2` / `localhost`) | Lowest | S1-11 |
+
+When the URL changes, the **one** `Dio` instance must update its `baseUrl`, so `ApiClient` gets a `setBaseUrl` method.
 
 **Docs & tutorials:**
 
-- [OWASP API Security Top 10 (2023)](https://owasp.org/API-Security/editions/2023/en/0x11-t10/) — the checklist
-- [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) — checking your hashing choice
-- [pip-audit](https://pypi.org/project/pip-audit/) — scanning Python dependencies
-- [Dart — `dart pub outdated`](https://dart.dev/tools/pub/cmd/pub-outdated) — checking Flutter dependencies
+- [Store key-value data on disk (Flutter cookbook)](https://docs.flutter.dev/cookbook/persistence/key-value) — saving settings
+- [ThemeMode enum](https://api.flutter.dev/flutter/material/ThemeMode.html) — system, light, dark
 
 ### Your task
 
-Write `docs/security.md` covering every area in the table, mapping your protections to the OWASP API Top 10, and listing accepted risks. Fix any cheap problems you find. Your deliverable is an honest security document.
+Create `SettingsStorage` and `SettingsProvider` holding the API URL override and theme mode, and make `ApiClient` follow the chosen URL. Your deliverable is the settings logic the screen in S6-07 uses.
 
 ### Instructions
 
-1. Run `pip-audit -r backend/requirements.txt` and `flutter pub outdated` in `app/`; upgrade packages with known vulnerabilities if it is safe, and record the results.
-2. Search the Git history for secrets: `git log -p | Select-String -Pattern "JWT_SECRET=|postgresql://"`. If a real secret was ever committed, rotate it (new value in Render or Neon) and note that you did.
-3. Write `docs/security.md` with one section per area in the table, each pointing to the code or test that implements the protection (for example the `404` rule in `services/games.py` and `tests/test_rule_violations.py`).
-4. Add an **OWASP API Top 10** table: each item, whether it applies, and how it is handled.
-5. Add **Accepted risks**: unencrypted token storage in `shared_preferences` (a production app would use `flutter_secure_storage`), no login rate limiting (mitigation: a library such as `slowapi`), no refresh tokens or token revocation, free-tier availability.
-6. Check your work: a classmate reads the document and can find each referenced file and test.
+1. Create `lib/storage/settings_storage.dart` with keys `api_base_url_override` and `theme_mode`, and methods to load, save, and clear each.
+2. Create `lib/providers/settings_provider.dart` with `apiBaseUrl` (override or `defaultApiBaseUrl()`), `hasOverride`, `themeMode`, `setApiBaseUrl(String)`, `resetApiBaseUrl()`, and `setThemeMode(ThemeMode)`.
+3. Add `setBaseUrl(String url)` to `ApiClient` that sets `dio.options.baseUrl`. Call it from `SettingsProvider` whenever the URL changes, and once at startup after loading settings in `main.dart`.
+4. Register `SettingsProvider` in `app.dart`; set `MaterialApp.themeMode` from it and add a `darkTheme` built with `ColorScheme.fromSeed(..., brightness: Brightness.dark)`.
+5. Add a unit test for the URL priority (override beats default; reset returns to default).
+6. Check your work: temporarily set an override in code to your machine's LAN IP and confirm requests go there; remove the temporary code.
 
 ### Stay in scope
 
-- Implementing rate limiting is optional; documenting the risk is required.
-- Do not include any secret values or real user data in the document.
+- Leave the screen to S6-07 and `--dart-define` to S7-01.
+- Do not store the token here; `TokenStorage` keeps that job.
 
 ### Hints
 
-- Check that production responses never include stack traces: trigger a server error on Render and look at the response body.
+- Changing the server should log the user out (a token from one server is invalid on another). Call `AuthProvider.logout()` when the URL changes.
 
 ### Acceptance criteria
 
-- [ ] Every area in the table is covered with references to code or tests
-- [ ] The OWASP API Top 10 mapping is complete
-- [ ] Accepted risks include token storage and missing rate limiting, with mitigations
-- [ ] Dependency audit results and any secret rotation are recorded
+- [ ] The saved override wins over the default, and reset removes it
+- [ ] `ApiClient` uses the new URL without restarting the app
+- [ ] Theme mode is saved and applied, with a dark theme available
+- [ ] Changing the URL logs the user out
 
 ### Suggested paths
 
-`docs/security.md`, `backend/requirements.txt`, `app/pubspec.yaml`
+`app/lib/storage/settings_storage.dart`, `app/lib/providers/settings_provider.dart`, `app/lib/api/api_client.dart`, `app/lib/app.dart`, `app/lib/main.dart`, `app/test/providers/settings_provider_test.dart`
 
 ### Commit
 
@@ -546,55 +550,59 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-07 — Backend coverage and final test pass
+## S6-07 — Settings screen
 
 | Field          | Value |
 | -------------- | ----- |
-| **Type**       | test |
+| **Type**       | feature |
 | **Week**       | 2 |
-| **Priority**   | Should |
-| **Estimate**   | S |
+| **Priority**   | Must |
+| **Estimate**   | M |
 | **Depends on** | S6-06 |
 
-### New here: code coverage
+### New here: settings UX
 
-**Coverage** measures which lines your tests executed. It does not prove the tests are good, but it shows **untested** code clearly. Aim high where bugs hurt most: `domain/rules.py`, `services/moves.py`, `services/games.py`. A coverage number is evidence for the brief's "automated tests and evidence of successful integration" deliverable.
+A settings screen should be safe to use: validate the URL before saving, offer a **Test connection** button that calls `/health`, and always provide **Reset to default**. It must also be reachable **before** logging in—otherwise a user who needs a different server cannot even reach the login.
+
+Material 3's `SegmentedButton` is a clean way to pick System / Light / Dark.
 
 **Docs & tutorials:**
 
-- [pytest-cov documentation](https://pytest-cov.readthedocs.io/en/latest/) — `--cov` and reports
-- [Coverage.py — Excluding code](https://coverage.readthedocs.io/en/latest/excluding.html) — what not to count
+- [SegmentedButton class](https://api.flutter.dev/flutter/material/SegmentedButton-class.html) — choosing one of a few options
+- [Uri.tryParse](https://api.dart.dev/stable/dart-core/Uri/tryParse.html) — validating URLs
+- [Build a form with validation (Flutter cookbook)](https://docs.flutter.dev/cookbook/forms/validation) — field validators
 
 ### Your task
 
-Add coverage reporting to the backend tests and CI, and close the most important gaps. Your deliverable is a coverage report with at least 90% on `domain/` and `services/`.
+Build `SettingsScreen` with the API URL field, Test connection, Reset, and theme selector, reachable from the login and home screens. Your deliverable is a usable settings screen.
 
 ### Instructions
 
-1. Add `pytest-cov` to `requirements.txt`.
-2. Run `pytest --cov=app --cov-report=term-missing` and note uncovered lines in `domain/` and `services/`.
-3. Write tests for the important uncovered branches (for example the code generator's retry limit or history with no games).
-4. Change the CI test step to `pytest --cov=app --cov-report=term-missing` so the report appears in every run.
-5. Record the final numbers in `docs/testing/coverage.md` along with the Flutter test count from `flutter test`.
-6. Check your work: `domain/` and `services/` reach at least 90%; CI is green.
+1. Create `lib/screens/settings_screen.dart` with a URL `TextFormField` prefilled with `apiBaseUrl`. Validate that it parses, starts with `http://` or `https://`, and has a host.
+2. Add **Save** (calls `setApiBaseUrl`), **Reset to default** (enabled only when `hasOverride`), and **Test connection** (calls the health repository with the typed URL and shows "API: ok" or the error).
+3. Add a `SegmentedButton<ThemeMode>` for System, Light, Dark.
+4. Add the `'/settings'` route and a settings icon in the app bars of `LoginScreen` and `HomeScreen`.
+5. Check your work: switch to dark mode (persists after restart); point the URL at a wrong port (Test shows an error); reset (Test shows ok).
 
 ### Stay in scope
 
-- Do not chase 100% on `main.py` or scripts; focus on logic.
+- Leave the cloud URL as a build-time default to S7-01.
+- Do not add other settings (sound, language); they are not part of the project.
 
 ### Hints
 
-- Use the `term-missing` output to jump straight to the line numbers without tests.
+- Test connection should use a temporary `Dio` or a parameter, not change the saved URL until **Save** is pressed.
 
 ### Acceptance criteria
 
-- [ ] Coverage runs locally and in CI
-- [ ] `domain/` and `services/` are at least 90% covered
-- [ ] Final backend and Flutter test results are recorded
+- [ ] The API URL can be validated, tested, saved, and reset
+- [ ] Theme choice is applied immediately and persists
+- [ ] Settings are reachable from both login and home
+- [ ] The screen talks only to providers and repositories
 
 ### Suggested paths
 
-`backend/requirements.txt`, `.github/workflows/backend-ci.yml`, `backend/tests/`, `docs/testing/coverage.md`
+`app/lib/screens/settings_screen.dart`, `app/lib/screens/login_screen.dart`, `app/lib/screens/home_screen.dart`, `app/lib/app.dart`
 
 ### Commit
 
@@ -602,7 +610,7 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-08 — Architecture document
+## S6-08 — Deployment instructions
 
 | Field          | Value |
 | -------------- | ----- |
@@ -612,107 +620,56 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 | **Estimate**   | M |
 | **Depends on** | S6-05 |
 
-### New here: explaining a system at several zoom levels
+### New here: documenting infrastructure
 
-Good architecture docs start wide and zoom in, like a map. The **C4 model** names the levels: **context** (who uses the system and what it talks to), **containers** (apps and databases), and **components** (the main parts inside one container). A **sequence diagram** then shows one important flow step by step. Add a short list of **key decisions** with the reasons—that is what examiners and future teammates ask about.
+Cloud setup happens in web dashboards, so it leaves no trace in your code. If you do not write it down now, nobody—including you in a few weeks—will remember which region, settings, and variables you chose. **Deployment instructions** record the setup step by step, from zero, so a classmate could recreate the service on their own accounts. They list every environment variable by **name and purpose**, never by value.
 
-| Diagram | Shows |
-| ------- | ----- |
-| Context | Players, Flutter app, cloud backend |
-| Container | Flutter app, FastAPI on Render, PostgreSQL on Neon, GitHub Actions |
-| Component (backend) | `api` → `services` → `repositories` → `models`, plus `domain/rules.py` |
-| Component (Flutter) | screens → providers → repositories → `ApiClient` |
-| Sequence | One move: tap → POST → lock → validate → commit → other client polls |
-
-**Docs & tutorials:**
-
-- [The C4 model](https://c4model.com/) — context, container, component
-- [Mermaid flowcharts](https://mermaid.js.org/syntax/flowchart.html) — boxes and arrows
-- [Mermaid sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html) — the move flow
-
-### Your task
-
-Write `docs/architecture.md` with the five diagrams and a key decisions section. Your deliverable is the architecture documentation required by the brief.
-
-### Instructions
-
-1. Create `docs/architecture.md` with an overview paragraph and the context and container diagrams in Mermaid.
-2. Add the backend and Flutter component diagrams with one sentence per layer explaining its responsibility.
-3. Add a sequence diagram for "Alice makes a move and Bob sees it", including the row lock and Bob's next poll.
-4. Link the data model (`docs/design/data-model.md`) and API reference (`docs/api.md`) instead of repeating them.
-5. Add **Key decisions** with a short reason for each: polling instead of WebSockets, JWT access tokens, `404` for other users' games, short game codes, the pure rules module, Render + Neon, `shared_preferences` for the token.
-6. Check your work: all diagrams render on GitHub, and each layer name matches a real folder.
-
-### Stay in scope
-
-- Leave step-by-step deployment instructions to S6-09.
-
-### Hints
-
-- If you built the WebSockets spike (S4-S3), link its write-up in the polling decision.
-
-### Acceptance criteria
-
-- [ ] Context, container, two component diagrams, and the move sequence diagram render on GitHub
-- [ ] Layer names and paths match the code
-- [ ] Key decisions list the reasons and trade-offs
-
-### Suggested paths
-
-`docs/architecture.md`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S6-08` in the message, for example `S6-08: short summary`. Never commit `.env` or secrets.
-
----
-
-## S6-09 — Deployment guide
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | docs |
-| **Week**       | 2 |
-| **Priority**   | Must |
-| **Estimate**   | M |
-| **Depends on** | S6-03, S6-04 |
-
-### New here: operations documentation
-
-A deployment guide answers more than "how did we deploy once?" It also covers **operations**: how to redeploy, roll back a bad release, rotate a leaked secret, build clients for the cloud, and shut everything down when the course ends. Render keeps previous deploys, so a **rollback** is a click—if someone knows where to click.
+| Section | Answers |
+| ------- | ------- |
+| Overview | What runs where (Render, Neon) and how they connect |
+| Local stack | How to run the same image with Compose |
+| Neon setup | Project, region, connection string (where it is kept, not what it is) |
+| Render setup | Every setting from S6-04 |
+| Environment variables | Name, purpose, example format |
+| Migrations | Who runs them and when (the start script) |
+| Pointing the app at the cloud | Settings screen steps |
+| Free tier and troubleshooting | Sleep, cold starts, common errors |
 
 **Docs & tutorials:**
 
-- [Render — Rollbacks](https://render.com/docs/rollbacks) — returning to a previous deploy
-- [Neon — Manage roles and passwords](https://neon.com/docs/manage/roles) — resetting a database password
-- [Render — Environment variables and secrets](https://render.com/docs/configure-environment-variables) — updating secrets
+- [Render — Environment variables and secrets](https://render.com/docs/configure-environment-variables) — what to list (names, not values)
+- [Render — Deploy for free](https://render.com/docs/free) — free-tier behaviour to describe
+- [Docker Compose quickstart](https://docs.docker.com/compose/gettingstarted/) — wording for the local stack section
 
 ### Your task
 
-Finish `docs/deployment.md` so someone can deploy the backend from zero, build the clients for the cloud, and operate the service. Your deliverable is the final deployment guide required by the brief.
+Turn the notes in `docs/deployment.md` into complete deployment instructions for the local stack and the Render + Neon cloud. Your deliverable is the deployment documentation required by the brief.
 
 ### Instructions
 
-1. Revise the Sprint 5 draft so it reads top to bottom from zero: accounts, Neon, Render, environment variables (names only), first deploy, verification with `/health` and the Bruno `cloud` environment.
-2. Add **Building the clients**: the exact `flutter build apk` and `flutter build windows` commands with `--dart-define-from-file=config/cloud.json`, and where the outputs land.
-3. Add **Operations**: redeploy, rollback, rotating `JWT_SECRET` (logs everyone out) and the Neon password, reading logs, and what cold starts look like.
-4. Add **Teardown**: how to suspend or delete the Render service and Neon project after the course.
-5. Check your work: a classmate follows the guide on their own Render and Neon accounts (or reviews it step by step) and finds no missing step.
+1. Restructure `docs/deployment.md` (started in S6-02) into the sections in the table above, written so it reads top to bottom from an empty account.
+2. In **Render setup**, list every setting from S6-04 (runtime, root directory, instance type, region, health check path) and the order of the first deploy: build, migrations, Uvicorn.
+3. Add the **Environment variables** table: `APP_ENV`, `DATABASE_URL`, `JWT_SECRET` (how to generate one), `ACCESS_TOKEN_EXPIRE_MINUTES`, `CORS_ORIGINS`, with purpose and example format only.
+4. Add **Verify the deployment**: cloud `/health`, `/docs`, and the smoke test from S6-05.
+5. Add **Pointing the app at the cloud**: open Settings, enter the Render URL, Test connection, Save (S6-07).
+6. Add **Free tier and troubleshooting**: the service sleeps when idle and the first request is slow; how to read the Render logs; what a settings validation error (S6-01) looks like.
+7. Check your work: a classmate reads `docs/deployment.md` and can explain where every variable is set—without seeing any secret value.
 
 ### Stay in scope
 
-- Leave Google Cloud Run to stretch S6-S1, documented in a separate file.
+- Leave release build commands, rollback, secret rotation, and teardown to the optional S7-09.
+- Leave the README setup instructions to S6-10; link this document from there.
 
 ### Hints
 
-- Include screenshots of the key Render settings, cropped so no secret values are visible.
+- Search your docs for `neon.tech`, `postgresql://`, and `JWT_SECRET=` before committing to make sure no real value slipped in.
 
 ### Acceptance criteria
 
-- [ ] A new person can deploy from zero by following the guide
-- [ ] Client build commands for the cloud are included
-- [ ] Redeploy, rollback, secret rotation, and teardown are documented
-- [ ] No secret values appear anywhere
+- [ ] `docs/deployment.md` describes the local stack, Neon, and Render setup step by step
+- [ ] Environment variables are listed by name and purpose, with no values
+- [ ] Verification and pointing the app at the cloud are documented
+- [ ] Free-tier behaviour and troubleshooting are explained
 
 ### Suggested paths
 
@@ -720,58 +677,129 @@ Finish `docs/deployment.md` so someone can deploy the backend from zero, build t
 
 ### Commit
 
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S6-09` in the message, for example `S6-09: short summary`. Never commit `.env` or secrets.
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S6-08` in the message, for example `S6-08: short summary`. Never commit `.env` or secrets.
 
 ---
 
-## S6-10 — Final README
+## S6-09 — Architecture overview with diagrams
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | docs |
 | **Week**       | 2 |
 | **Priority**   | Must |
-| **Estimate**   | S |
-| **Depends on** | S6-08, S6-09 |
+| **Estimate**   | M |
+| **Depends on** | S1-02, S6-04 |
+
+### New here: diagrams as code
+
+An **architecture overview** explains how the parts of a system fit together, so a newcomer knows where to look before reading code. Start wide (which apps and services exist, and how they talk) and then zoom in (the layers inside the backend and the app). One **sequence diagram** of the most important flow shows the parts working together in time.
+
+**Mermaid** writes diagrams as text inside Markdown. GitHub renders them, and because they live in Git, they change in the same commit as the code they describe.
+
+| Diagram | Shows |
+| ------- | ----- |
+| Components | Flutter clients, FastAPI on Render, PostgreSQL on Neon, GitHub Actions |
+| Backend layers | `api` → `services` → `repositories` → `models`, plus `domain/rules.py` |
+| Flutter layers | screens → providers → repositories → `ApiClient` |
+| Move sequence | Tap → `POST` → lock → validate → commit → other client polls |
+
+**Docs & tutorials:**
+
+- [Mermaid flowcharts](https://mermaid.js.org/syntax/flowchart.html) — boxes and arrows
+- [Mermaid sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html) — the move flow
+- [GitHub — Creating diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams) — Mermaid on GitHub
+
+### Your task
+
+Write `docs/architecture.md` with the four diagrams and a short decisions list. Your deliverable is the architecture documentation required by the brief.
+
+### Instructions
+
+1. Create `docs/architecture.md` with a one-paragraph overview and a Mermaid **components** diagram: two Flutter clients, the FastAPI backend on Render, PostgreSQL on Neon, and GitHub (CI and deploys).
+2. Add the **backend layers** and **Flutter layers** diagrams, with one sentence per layer explaining its job and the folder it lives in.
+3. Add a **sequence diagram** for "Alice makes a move and Bob sees it", including the row lock and Bob's next poll.
+4. Link the data model (`docs/design/data-model.md`, S1-02) and the API reference (`docs/api.md`) instead of repeating them.
+5. Add **Key decisions**, one line each with the reason: polling instead of WebSockets, JWT access tokens, `404` for other users' games, short game codes, the pure rules module, Render + Neon.
+6. Check your work: all diagrams render on GitHub, and every layer name matches a real folder.
+
+### Stay in scope
+
+- Leave C4 context, container, and component views and the extra sequence diagrams to the optional S7-08.
+- Leave deployment steps to S6-08.
+
+### Hints
+
+- If you built the WebSockets spike (S5-S3), link its write-up in the polling decision.
+
+### Acceptance criteria
+
+- [ ] The components, two layer diagrams, and the move sequence diagram render on GitHub
+- [ ] Layer names and paths match the code
+- [ ] The data model and API reference are linked, not copied
+- [ ] Key decisions list a reason for each
+
+### Suggested paths
+
+`docs/architecture.md`
+
+### Commit
+
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S6-09` in the message, for example `S6-09: short summary`. Never commit `.env` or secrets.
+
+---
+
+## S6-10 — Setup instructions in the README
+
+| Field          | Value |
+| -------------- | ----- |
+| **Type**       | docs |
+| **Week**       | 3 |
+| **Priority**   | Must |
+| **Estimate**   | M |
+| **Depends on** | S6-08 |
 
 ### New here: the README as the front door
 
-By now the README has grown sprint by sprint. The final version is the **front door** of the project: in one minute a visitor should know what it is, see it working, and know where to click next. Details move to `docs/`; the README links to them.
+By now the README has grown sprint by sprint. Its final job is to be the **front door**: in one minute a visitor should know what the project is, and in fifteen minutes they should have it running. **Setup instructions** list the prerequisites, then the shortest working path, then the alternatives. Long explanations move to `docs/`, and the README links to them.
 
 **Docs & tutorials:**
 
 - [About READMEs (GitHub)](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes) — what belongs there
-- [Basic writing and formatting syntax (GitHub)](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax) — images, tables, links
+- [Basic writing and formatting syntax (GitHub)](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax) — headings, tables, links
 
 ### Your task
 
-Restructure the README into a clear front page with screenshots, quick start, and a docs index. Your deliverable is the final README.
+Rewrite the README so a newcomer can set up and run the whole project from a fresh clone. Your deliverable is the setup documentation required by the brief.
 
 ### Instructions
 
-1. Order the sections: title and one-line pitch, CI badges, screenshot (two clients side by side), **Features**, **Architecture** (one small diagram + link to `docs/architecture.md`), **Download** (link to the v1.0.0 release, filled in by S6-12), **Quick start (local)**, **Cloud backend**, **Tests**, **Documentation** index, **Known limitations**, **Course context**.
-2. Move long explanations into the matching `docs/` files and link them.
-3. Make sure every command still works from a fresh clone.
-4. Check your work: a classmate who has never seen the project explains what it does and how to run it after reading only the README.
+1. Order the sections: title and one-line pitch, CI badge, **Features**, **Prerequisites** (Git, Python, Docker Desktop, Flutter SDK, Android Studio, with tested versions), **Quick start**, **Running the tests**, **Using the cloud backend**, **Documentation**, **Course context**.
+2. In **Quick start**, give the shortest path: clone, copy `.env.example` to `.env`, `docker compose up --build`, then `flutter pub get` and `flutter run` in `app/`.
+3. Add **Without Docker** as an alternative: database in Compose, backend in a virtual environment with Uvicorn.
+4. In **Running the tests**, give the `pytest` and `flutter test` commands and what a passing run looks like.
+5. In **Using the cloud backend**, give the public Render URL and the settings screen steps, and link `docs/deployment.md`.
+6. In **Documentation**, link every file in `docs/`: architecture, deployment, API reference, data model, demos.
+7. Check your work: clone the repository into a new folder and follow only the README; every command works.
 
 ### Stay in scope
 
-- Leave release notes to S6-12.
+- Leave the deliverables checklist and known limitations to S6-12; link them once they exist.
+- Leave screenshots, badges for releases, and a download section to the optional S7-10.
 
 ### Hints
 
-- Keep the quick start to the shortest path: Compose for the backend, one `flutter run` for the app.
+- Write commands for PowerShell first, with the macOS/Linux variant in a comment, as in the sprint guide.
 
 ### Acceptance criteria
 
-- [ ] The README has all listed sections in a logical order
-- [ ] It links to every document in `docs/`
-- [ ] All commands work from a fresh clone
-- [ ] Known limitations are listed
+- [ ] Prerequisites, quick start, tests, and cloud usage are documented
+- [ ] Every command works from a fresh clone
+- [ ] The README links to every document in `docs/`
 
 ### Suggested paths
 
-`README.md`, `docs/images/`
+`README.md`
 
 ### Commit
 
@@ -779,61 +807,54 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-11 — Demo script and rehearsal
+## S6-11 — API reference review
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | docs |
-| **Week**       | 2 |
-| **Priority**   | Must |
+| **Week**       | 3 |
+| **Priority**   | Should |
 | **Estimate**   | S |
-| **Depends on** | S6-10 |
+| **Depends on** | S4-05, S6-05 |
 
-### New here: demos that survive reality
+### New here: keeping docs and code in sync
 
-Live demos fail at the worst moment: the server is asleep, the emulator is slow, the network drops. A **demo script** lists what you will say and click, minute by minute, and a **fallback plan** says what you do when something breaks. Rehearsing with a timer is the only way to know it fits.
-
-| Risk | Fallback |
-| ---- | -------- |
-| Render is asleep | Open the app 2 minutes before you start (warm-up) |
-| Cloud is down | Switch to `docker compose up` and the local build |
-| Emulator will not start | Use the Windows build plus Chrome |
-| Everything fails | Short screen recording made during rehearsal |
+Docs **drift**: an error code is renamed, a field is added, and the reference still shows the old version. The cure is a deliberate review against the real system. FastAPI's `/docs` page is generated from the code, so it is always right about **shapes**; your hand-written `docs/api.md` explains the **rules**. Comparing the two, against the deployed service, catches drift before the examiner does.
 
 **Docs & tutorials:**
 
-- [Flutter CLI reference](https://docs.flutter.dev/reference/flutter-cli) — commands you may need under pressure
-- [Render — Logs](https://render.com/docs/logging) — showing live server activity during the demo
+- [FastAPI — Metadata and docs URLs](https://fastapi.tiangolo.com/tutorial/metadata/) — title, version, and descriptions in OpenAPI
+- [FastAPI — Path operation configuration](https://fastapi.tiangolo.com/tutorial/path-operation-configuration/) — `summary` and `description` per route
 
 ### Your task
 
-Write `docs/demo-script.md` for a 10-minute presentation, record a fallback video, and rehearse at least twice. Your deliverable is a timed, rehearsed demo plan.
+Review `docs/api.md` and the `/docs` summaries against the deployed API and fix every difference. Your deliverable is an API reference that matches the cloud service.
 
 ### Instructions
 
-1. Write `docs/demo-script.md` with timed sections: problem and goal (1 min), architecture (2 min), live two-client game on the cloud (3 min), history and CI (1 min), code highlights—`domain/rules.py`, `services/moves.py`, the auth interceptor (2 min), lessons learned and limitations (1 min).
-2. Add a **Before the demo** checklist (warm the server, log in both clients, close notifications, zoom the IDE font) and the fallback table.
-3. Record a 2–3 minute screen video of a full game between two clients against the cloud; store it outside the repository (for example a course drive) and link it.
-4. Rehearse twice with a timer; adjust the script to fit 10 minutes.
-5. Check your work: a rehearsal runs from start to finish in 10 minutes or less without improvising.
+1. Open `https://<your-service>.onrender.com/docs` next to `docs/api.md` and check every endpoint: path, request body, response fields, status codes, and error codes.
+2. Fix every difference in `docs/api.md`, and add a missing `summary=` or `description=` to any route in the code.
+3. Add a **Base URLs** section: local (`http://localhost:8000`) and cloud (your Render URL).
+4. Add a short **Changelog** section listing what changed since Sprint 4.
+5. Check your work: pick three endpoints at random and call them on the cloud; the responses match the reference exactly.
 
 ### Stay in scope
 
-- Do not add new features during demo week; fix only bugs found in rehearsal.
+- Do not change the API's behaviour to fit the docs; change the docs to fit the API, unless you find a real bug (fix that in its own commit).
 
 ### Hints
 
-- Use two pre-registered demo accounts so you do not type passwords in front of the audience.
+- Error codes are easiest to check from `services/errors.py`: every `code` there should appear in the reference.
 
 ### Acceptance criteria
 
-- [ ] `docs/demo-script.md` is timed and fits 10 minutes
-- [ ] A fallback plan and a recorded backup video exist
-- [ ] At least two rehearsals are done
+- [ ] Every endpoint in `/docs` is in `docs/api.md` with matching fields and status codes
+- [ ] Every error code in `services/errors.py` is documented
+- [ ] Local and cloud base URLs are listed
 
 ### Suggested paths
 
-`docs/demo-script.md`
+`docs/api.md`, `backend/app/api/`
 
 ### Commit
 
@@ -841,70 +862,67 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-12 — Version 1.0.0 release
+## S6-12 — Deliverables checklist and known limitations
 
 | Field          | Value |
 | -------------- | ----- |
-| **Type**       | chore |
-| **Week**       | 2 |
+| **Type**       | docs |
+| **Week**       | 3 |
 | **Priority**   | Must |
-| **Estimate**   | S |
-| **Depends on** | S6-11 |
+| **Estimate**   | M |
+| **Depends on** | S6-09, S6-10 |
 
-### New here: tags and GitHub Releases
+### New here: evidence, not claims
 
-A **Git tag** marks one commit as a version, for example `v1.0.0`. A **GitHub Release** is a page built on a tag with release notes and downloadable **assets** (your APK and Windows zip). Using **semantic versioning** (`MAJOR.MINOR.PATCH`) tells people what changed: `1.0.0` means "first complete version".
+The project brief lists eight final deliverables. A **deliverables checklist** maps each one to **evidence** the examiner can open: a link, a command, a screenshot, a CI run. Being explicit about what is **not** delivered (and why) is part of the same honesty. **Known limitations** list the trade-offs you made on purpose, so nobody mistakes them for bugs.
 
-The release notes are also the place to prove you delivered what the brief asked for.
-
-| Brief deliverable | Where it is |
-| ----------------- | ----------- |
+| Brief deliverable | Evidence in the core sprints |
+| ----------------- | ---------------------------- |
 | 1. Repository with backend and Flutter source | `backend/`, `app/` |
-| 2. REST API with documented endpoints | `docs/api.md`, `/docs` |
+| 2. REST API with documented endpoints | `docs/api.md`, cloud `/docs` |
 | 3. Database model and migrations | `docs/design/data-model.md`, `backend/alembic/` |
-| 4. Installable Android or Windows app | Release assets |
-| 5. Cloud-hosted backend and database | Render URL, Neon |
-| 6. Automated tests and integration evidence | CI runs, `docs/testing/` |
+| 4. Installable Android or Windows app | **Optional**: Sprint 7 (S7-03, S7-04). Core: `flutter run` with the settings screen |
+| 5. Cloud-hosted backend and database | Render URL, Neon project |
+| 6. Automated tests and integration evidence | CI runs, `docs/demos/sprint-06.md` smoke test |
 | 7. Setup, architecture, deployment docs | `README.md`, `docs/architecture.md`, `docs/deployment.md` |
-| 8. Two-client demonstration | `docs/demo-script.md`, recorded video |
+| 8. Two-client demonstration | `docs/demo.md` (S6-13) |
 
 **Docs & tutorials:**
 
-- [Managing releases in a repository (GitHub)](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) — creating a release with assets
-- [Git — Tagging](https://git-scm.com/book/en/v2/Git-Basics-Tagging) — annotated tags
-- [Semantic Versioning](https://semver.org/) — what version numbers mean
+- [GitHub — Linking to a specific commit or file](https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files) — stable links for evidence
+- [GitHub Actions — Viewing workflow run history](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/viewing-workflow-run-history) — linking a CI run
 
 ### Your task
 
-Tag `v1.0.0`, publish a GitHub Release with the APK and Windows zip, and include the deliverables table in the release notes. Your deliverable is the published v1.0.0 release.
+Write `docs/deliverables.md` with the checklist and a known limitations section. Your deliverable is one page that shows what the project delivers and what it does not.
 
 ### Instructions
 
-1. Make sure `main` is green in CI, Render runs the latest commit, and `pubspec.yaml` says `1.0.0+1`. Set the FastAPI `version` to `1.0.0`.
-2. Rebuild the APK and Windows zip from this exact commit (S6-03 and S6-04 commands). Rename them `tictactoe-1.0.0.apk` and `tictactoe-windows-1.0.0.zip`.
-3. Create an annotated tag: `git tag -a v1.0.0 -m "Version 1.0.0"` and `git push origin v1.0.0`.
-4. On GitHub, create a release from the tag with notes: features, how to install each build, the cloud URL, known limitations, and the deliverables table above with links. Attach both files.
-5. Update the README **Download** section to link the release.
-6. Check your work: download both assets from the release page on a different machine or folder, install them, and play one game against the cloud.
+1. Create `docs/deliverables.md` with the table above, replacing each entry with real links (files, the Render URL, a green CI run, demo notes).
+2. For deliverable 4, write one sentence explaining that installable builds are in the optional Sprint 7 and how the app is run instead.
+3. Add **Known limitations** with one line each: free-tier cold starts (the first request after idle is slow), the token stored unencrypted in `shared_preferences` (a production app would use `flutter_secure_storage`), polling every 2 seconds instead of WebSockets, no login rate limiting, no refresh tokens.
+4. Add **How to verify** with the three commands an examiner can run quickly: cloud `/health`, `pytest`, `flutter test`.
+5. Link `docs/deliverables.md` from the README's Documentation section.
+6. Check your work: open every link in the table from a logged-out browser window; each one works (except private dashboards, which you mark as screenshots).
 
 ### Stay in scope
 
-- Do not commit the binaries to the repository; they live only on the release.
+- Leave the security review that analyses these limitations in depth to the optional S7-06.
+- Do not claim anything that is not linked to evidence.
 
 ### Hints
 
-- If you find a bug after tagging, fix it and release `v1.0.1`—do not move an existing tag.
+- Screenshots of the Render and Neon dashboards are good evidence, as long as no secret values are visible.
 
 ### Acceptance criteria
 
-- [ ] Tag `v1.0.0` points at a commit with green CI
-- [ ] The release has the APK and Windows zip attached
-- [ ] Release notes include install steps, limitations, and the deliverables table
-- [ ] The downloaded builds play against the cloud
+- [ ] All eight brief deliverables have evidence or a clear "optional" note
+- [ ] Known limitations include cold starts, token storage, polling, and rate limiting
+- [ ] Every link works and the README links the page
 
 ### Suggested paths
 
-`README.md`, `app/pubspec.yaml`, `backend/app/main.py`
+`docs/deliverables.md`, `docs/images/`, `README.md`
 
 ### Commit
 
@@ -912,64 +930,121 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
+## S6-13 — Final demo guide and Milestone 3 demo
+
+| Field          | Value |
+| -------------- | ----- |
+| **Type**       | docs |
+| **Week**       | 3 |
+| **Priority**   | Must |
+| **Estimate**   | M |
+| **Depends on** | S6-05, S6-07, S6-12 |
+
+### New here: demos that survive reality
+
+Live demos fail at the worst moment: the server is asleep, the emulator is slow, the network drops. A **demo guide** lists what you show and click, in order, with a **Before the demo** checklist and a **fallback** for each likely problem. In the core project the app has no special cold-start handling, so warming up the server **before** you start is part of the script.
+
+| Risk | Fallback |
+| ---- | -------- |
+| Render is asleep | Open `/health` in a browser 2 minutes before you start |
+| Cloud is down | Switch both clients to the Compose backend in settings |
+| Emulator will not start | Use Windows desktop plus Chrome |
+| Everything fails | Show the screenshots from your rehearsal |
+
+**Docs & tutorials:**
+
+- [Flutter CLI reference](https://docs.flutter.dev/reference/flutter-cli) — `flutter devices`, `flutter run -d`
+- [Render — Logs](https://render.com/docs/logging) — showing live server activity during the demo
+
+### Your task
+
+Write `docs/demo.md` for the Milestone 3 demo, rehearse it once against the cloud, and record the result. Your deliverable is a rehearsed two-client demo of the cloud-hosted game.
+
+### Instructions
+
+1. Create `docs/demo.md` with **Before the demo**: open the cloud `/health` until it answers, start two clients (for example the emulator and Chrome or Windows desktop) with `flutter run -d <device>`, and point both at the Render URL in settings.
+2. Add **Demo steps** following "What success looks like": architecture diagram, cloud `/health`, register two players, create and join by code, play to a win, History on both clients, Neon tables, CI runs, deliverables checklist.
+3. Add the fallback table above, adapted to your setup.
+4. Rehearse the demo once with a timer, and write the result in `docs/demos/sprint-06-milestone-3.md`: date, deploy commit, pass or fail per step, how long the server took to wake up.
+5. Link `docs/demo.md` from the README and from deliverable 8 in `docs/deliverables.md`.
+6. Check your work: a classmate follows `docs/demo.md` and plays a game between two clients against the cloud.
+
+### Stay in scope
+
+- Leave the installed-APK demo and a recorded video to the optional S7-11.
+- Do not add new features during demo week; fix only bugs found in rehearsal, each in its own commit.
+
+### Hints
+
+- Use two pre-registered demo accounts with made-up passwords so you do not type real passwords in front of the audience.
+
+### Acceptance criteria
+
+- [ ] `docs/demo.md` has a before-the-demo checklist, steps, and fallbacks
+- [ ] The warm-up step comes before the first client request
+- [ ] One rehearsal against the cloud is recorded with its result
+- [ ] The README and the deliverables checklist link the guide
+
+### Suggested paths
+
+`docs/demo.md`, `docs/demos/sprint-06-milestone-3.md`, `docs/deliverables.md`, `README.md`
+
+### Commit
+
+When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S6-13` in the message, for example `S6-13: short summary`. Never commit `.env` or secrets.
+
+---
+
 ## Stretch tickets
 
 Optional extras after Must/Should. Same ticket shape; skip them if you are out of time.
 
-## S6-S1 — Google Cloud Run deployment
+## S6-S1 — Render blueprint
 
 | Field          | Value |
 | -------------- | ----- |
 | **Type**       | chore |
 | **Week**       | — |
 | **Priority**   | Stretch |
-| **Estimate**   | L |
-| **Depends on** | S6-09 |
+| **Estimate**   | S |
+| **Depends on** | S6-04 |
 
-### New here: containers on Google Cloud
+### New here: infrastructure as code
 
-**Cloud Run** runs your container image on Google Cloud and scales it to zero when idle—similar to Render, but with more control and more setup. Images are stored in **Artifact Registry**, and secrets can come from **Secret Manager**. The brief lists Cloud Run (with Cloud SQL) as the alternative to Render and Neon. You can keep using Neon as the database to keep the comparison simple.
-
-Cloud Run requires a billing account. Check the current free tier and set a **budget alert** before deploying anything.
+A **Render Blueprint** (`render.yaml`) describes your services in a file, so the setup lives in Git instead of only in the dashboard. Secrets are still never written in the file: mark them `sync: false` (entered in the dashboard) or `generateValue: true` (Render creates a random value).
 
 **Docs & tutorials:**
 
-- [Cloud Run — Deploy a Python service](https://cloud.google.com/run/docs/quickstarts/build-and-deploy/deploy-python-service) — quickstart
-- [Cloud Run — Configure secrets](https://cloud.google.com/run/docs/configuring/services/secrets) — Secret Manager integration
-- [Cloud SQL — Connect from Cloud Run](https://cloud.google.com/sql/docs/postgres/connect-run) — if you also try Cloud SQL
-- [Cloud Billing — Create budgets](https://cloud.google.com/billing/docs/how-to/budgets) — avoiding surprise costs
+- [Render — Blueprint YAML reference](https://render.com/docs/blueprint-spec) — services and env vars
+- [Render — Infrastructure as code](https://render.com/docs/infrastructure-as-code) — how Blueprints sync
 
 ### Your task
 
-Deploy the same backend image to Cloud Run (with Neon or Cloud SQL) and compare it with Render. Your deliverable is a second working deployment and `docs/deployment-cloud-run.md`.
+Write `render.yaml` describing the web service from S6-04. Your deliverable is a Blueprint that can recreate the service.
 
 ### Instructions
 
-1. Create a Google Cloud project, enable billing with a budget alert, and enable Cloud Run, Artifact Registry, and Secret Manager.
-2. Store `JWT_SECRET` and `DATABASE_URL` in Secret Manager.
-3. Deploy from the `backend/` folder (`gcloud run deploy --source backend ...`) or push the image to Artifact Registry and deploy it. Map the secrets to environment variables and set `APP_ENV=production`.
-4. Verify `/health` and run the Bruno collection with a `cloudrun` environment.
-5. Write `docs/deployment-cloud-run.md` with the steps and a comparison table (setup effort, cold starts, cost, control) against Render.
-6. Check your work: the Flutter app, run with a `--dart-define` pointing to Cloud Run, plays a game.
+1. Create `render.yaml` in the repository root with one `web` service: `runtime: docker`, `rootDir: backend`, `plan: free`, your region, `healthCheckPath: /health`.
+2. Add env vars: `APP_ENV` with `value: production`; `JWT_SECRET` with `generateValue: true`; `DATABASE_URL` and `CORS_ORIGINS` with `sync: false`.
+3. Validate the file in the Render dashboard (New → Blueprint) on a test service, or compare it carefully with your existing settings.
+4. Check your work: the Blueprint matches the running service, and the file contains no secret values.
 
 ### Stay in scope
 
-- Keep Render as the primary deployment for the final demo.
-- Delete or scale down the Cloud Run service after testing.
+- Do not delete and recreate your working production service just to test the Blueprint.
 
 ### Hints
 
-- Cloud Run also passes `PORT`, so `scripts/start.sh` works unchanged.
+- A generated `JWT_SECRET` on a new service logs everyone out—expected for a new environment.
 
 ### Acceptance criteria
 
-- [ ] The backend runs on Cloud Run with secrets from Secret Manager
-- [ ] A budget alert is configured
-- [ ] The comparison document is written
+- [ ] `render.yaml` describes the service and its env vars
+- [ ] No secret values are in the file
 
 ### Suggested paths
 
-`docs/deployment-cloud-run.md`, `api-collection/environments/cloudrun.bru`
+`render.yaml`, `docs/deployment.md`
 
 ### Commit
 
@@ -977,55 +1052,53 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-S2 — AI opponent
+## S6-S2 — Deploy only after CI passes
 
 | Field          | Value |
 | -------------- | ----- |
-| **Type**       | feature |
+| **Type**       | chore |
 | **Week**       | — |
 | **Priority**   | Stretch |
-| **Estimate**   | L |
-| **Depends on** | S6-05 |
+| **Estimate**   | S |
+| **Depends on** | S6-04, S4-03 |
 
-### New here: minimax
+### New here: gating deploys on tests
 
-**Minimax** is a classic game-playing algorithm: it tries every possible future move, assumes both players play perfectly, and picks the move with the best guaranteed outcome. Tic-Tac-Toe is small enough to search completely, so a minimax player **never loses**. As a pure function on the board string, it fits next to `domain/rules.py`.
+Right now every push to `main` deploys, even if CI fails a minute later. **Gating** means production only updates after the tests pass. You can do it with a Render auto-deploy setting that waits for CI checks, or by turning auto-deploy off and calling a Render **deploy hook** from the last step of your GitHub Actions workflow.
 
 **Docs & tutorials:**
 
-- [Minimax (Wikipedia)](https://en.wikipedia.org/wiki/Minimax) — the algorithm
-- [Python — `functools.lru_cache`](https://docs.python.org/3/library/functools.html#functools.lru_cache) — caching board evaluations
+- [Render — Deploys](https://render.com/docs/deploys) — auto-deploy options and deploy hooks
+- [GitHub — Using secrets in GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions) — storing the hook URL
 
 ### Your task
 
-Add a computer opponent that plays O using minimax, and a "Play vs computer" button in the app. Your deliverable is a single-player mode that reuses the existing game flow.
+Make Render deploy only commits that passed the backend CI. Your deliverable is a gated deployment pipeline.
 
 ### Instructions
 
-1. Create `app/domain/ai.py` with a pure `best_move(board: str, symbol: str) -> int` using minimax and `rules.py`. Unit-test that it blocks an immediate win, takes an immediate win, and never loses against every possible human sequence.
-2. Create a bot user (for example username `computer`, unusable password) through a migration or seed step.
-3. Add `POST /api/games?opponent=computer` that creates an `in_progress` game with the bot as O. In `services/moves.py`, after a human move in such a game that does not finish it, apply the bot's move in the same transaction.
-4. In Flutter, add **Play vs computer** to the home screen; the existing game screen works unchanged.
-5. Check your work: play several games; the computer never loses; history shows them.
+1. Either enable Render's option to auto-deploy only after CI checks pass, or disable auto-deploy and continue with step 2.
+2. For the deploy-hook route: copy the service's deploy hook URL into a GitHub secret `RENDER_DEPLOY_HOOK_URL`, and add a final job to `backend-ci.yml` that runs only on `main` after tests pass and calls `curl -X POST "$RENDER_DEPLOY_HOOK_URL"`.
+3. Document the chosen approach in `docs/deployment.md`.
+4. Check your work: a push with a failing test does not deploy; a passing push does.
 
 ### Stay in scope
 
-- Do not add difficulty levels unless everything else is done.
-- Keep all bot logic on the server; the client stays a thin view.
+- Do not print the hook URL in logs; treat it as a secret.
 
 ### Hints
 
-- Make sure the bot user cannot log in: store a hash of a random value nobody knows.
+- Use `needs:` so the deploy job waits for the test job.
 
 ### Acceptance criteria
 
-- [ ] `best_move` is pure and fully tested
-- [ ] The bot moves in the same transaction as the human move
-- [ ] The app can start and finish a game against the computer
+- [ ] Failing CI prevents a deploy
+- [ ] Passing CI on `main` deploys
+- [ ] The hook URL (if used) is stored only as a GitHub secret
 
 ### Suggested paths
 
-`backend/app/domain/ai.py`, `backend/app/services/moves.py`, `backend/app/services/games.py`, `backend/app/api/games.py`, `backend/tests/test_ai.py`, `app/lib/screens/home_screen.dart`, `app/lib/repositories/game_repository.dart`
+`.github/workflows/backend-ci.yml`, `docs/deployment.md`
 
 ### Commit
 
@@ -1033,62 +1106,8 @@ When this ticket is done, create a **new Git commit** for it. Do not mix unrelat
 
 ---
 
-## S6-S3 — Leaderboard screen
-
-| Field          | Value |
-| -------------- | ----- |
-| **Type**       | feature |
-| **Week**       | — |
-| **Priority**   | Stretch |
-| **Estimate**   | M |
-| **Depends on** | S3-S1, S4-15 |
-
-### New here: reusing patterns
-
-By now you have built the full screen pattern several times: model, repository, provider, screen with loading, error, and empty states. The leaderboard is the same pattern on a new endpoint (`GET /api/leaderboard` from S3-S1)—a good test of whether your structure makes new screens cheap.
-
-**Docs & tutorials:**
-
-- [DataTable class](https://api.flutter.dev/flutter/material/DataTable-class.html) — tabular data
-- [Work with long lists (Flutter cookbook)](https://docs.flutter.dev/cookbook/lists/long-lists) — the list alternative
-
-### Your task
-
-Add a leaderboard screen that shows the top 10 players. Your deliverable is a screen reachable from home.
-
-### Instructions
-
-1. Add `LeaderboardEntry` to `lib/models/`, `fetchLeaderboard()` to a new `lib/repositories/leaderboard_repository.dart`, and a `LeaderboardProvider`.
-2. Create `lib/screens/leaderboard_screen.dart` with rank, username, wins, draws, losses; highlight the current user's row.
-3. Handle loading, error, and empty states with the existing widgets; add pull to refresh.
-4. Add a **Leaderboard** button on the home screen and the route.
-5. Check your work: after several games between accounts, the ranking matches the backend data.
-
-### Stay in scope
-
-- Do not compute rankings in the client; the server already does.
-
-### Hints
-
-- Reuse `ErrorView` and the empty-state style from the history screen.
-
-### Acceptance criteria
-
-- [ ] The leaderboard shows server rankings with the current user highlighted
-- [ ] Loading, error, and empty states are handled
-- [ ] The screen follows the same layering as the history screen
-
-### Suggested paths
-
-`app/lib/models/leaderboard_entry.dart`, `app/lib/repositories/leaderboard_repository.dart`, `app/lib/providers/leaderboard_provider.dart`, `app/lib/screens/leaderboard_screen.dart`, `app/lib/screens/home_screen.dart`
-
-### Commit
-
-When this ticket is done, create a **new Git commit** for it. Do not mix unrelated tickets in the same commit. Put `S6-S3` in the message, for example `S6-S3: short summary`. Never commit `.env` or secrets.
-
----
-
 ## Related
 
 - Index: [../README.md](../README.md)
 - Previous tickets: [sprint-05-tickets.md](sprint-05-tickets.md)
+- Next tickets: [sprint-07-tickets.md](sprint-07-tickets.md) (optional: release builds and hardening)

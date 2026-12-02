@@ -1,6 +1,6 @@
 # Cloud Multiplayer Tic-Tac-Toe — Your Sprint Guide
 
-Welcome. This is your roadmap for building the **Cloud Multiplayer Tic-Tac-Toe** game—a board-game cafe you open in stages: first the building and the floor plan, then the membership desk, then the game tables with a strict referee, then the front room where players sit down, then a portable kiosk you can set up downtown, and finally the grand opening online. When you are done, two players on two devices log in, share a game code, and play the same Tic-Tac-Toe game against a cloud-hosted FastAPI backend and PostgreSQL database.
+Welcome. This is your roadmap for building the **Cloud Multiplayer Tic-Tac-Toe** game—a board-game cafe you open in stages: first the building and the floor plan, then the membership desk, then the game tables with a strict referee, then the front room where players sit down, then a portable kiosk you can set up downtown, then the downtown rent and the cafe guidebook, and optionally a grand opening with installable builds. When you are done with the core, two players on two devices log in, share a game code, and play the same Tic-Tac-Toe game against a cloud-hosted FastAPI backend and PostgreSQL database.
 
 Work through the sprints in order. Each sprint's **ticket backlog** tells you **what to build**, **why it matters**, and **which tickets to pick up** week by week.
 
@@ -29,31 +29,33 @@ The server owns the truth: the clients only **ask** to make a move, and the back
 
 The ticket files under **`tickets/`** are your week-by-week work. Keep the current sprint's backlog open while you implement.
 
-## Your calendar (core = Sprints 1–6 → 14 weeks)
+## Your calendar (core = Sprints 1–6 → 14 weeks; Sprint 7 optional → +2 weeks)
 
-All six sprints are core. Sprints 3 and 4 are three weeks long because they hold the two biggest pieces of the project: the game API and the Flutter game client. Optional features from the brief (leaderboard, WebSockets, AI opponent, Google Cloud Run) are **Stretch** tickets inside the sprints; pick them up only after the Must and Should tickets are done.
+Sprints 1–6 are **core**. Sprint 7 is **optional**: release builds, hardening, and deeper docs. Pick up Stretch tickets only after the Must and Should tickets in that sprint are done. Priorities in Sprint 7 apply only within that sprint.
 
 | Sprint | Weeks | Tickets | You will focus on |
 | ------ | ----- | ------- | ----------------- |
 | 1 | 1–2 | [sprint-01-tickets.md](tickets/sprint-01-tickets.md) | Design and walking skeleton |
 | 2 | 3–4 | [sprint-02-tickets.md](tickets/sprint-02-tickets.md) | Database and accounts (JWT) |
-| 3 | 5–7 | [sprint-03-tickets.md](tickets/sprint-03-tickets.md) | Game sessions API — **Milestone 1** |
-| 4 | 8–10 | [sprint-04-tickets.md](tickets/sprint-04-tickets.md) | Flutter game client — **Milestone 2** |
-| 5 | 11–12 | [sprint-05-tickets.md](tickets/sprint-05-tickets.md) | Containers and first cloud deploy |
-| 6 | 13–14 | [sprint-06-tickets.md](tickets/sprint-06-tickets.md) | Cloud client, release, and final demo — **Milestone 3** |
+| 3 | 5–6 | [sprint-03-tickets.md](tickets/sprint-03-tickets.md) | Game sessions API |
+| 4 | 7–8 | [sprint-04-tickets.md](tickets/sprint-04-tickets.md) | API finish and app login — **Milestone 1** |
+| 5 | 9–11 | [sprint-05-tickets.md](tickets/sprint-05-tickets.md) | Containers and Flutter game client — **Milestone 2** |
+| 6 | 12–14 | [sprint-06-tickets.md](tickets/sprint-06-tickets.md) | Cloud deploy and documentation — **Milestone 3** |
+| 7 | 15–16 (optional) | [sprint-07-tickets.md](tickets/sprint-07-tickets.md) | Release builds and hardening |
 
 ```text
 Core:     Sprint 1 → Sprint 2 → Sprint 3 → Sprint 4 → Sprint 5 → Sprint 6
-Stretch:                        └ leaderboard API   └ WebSockets   └ Cloud Run, AI opponent
+Stretch:                        └ open games      └ leaderboard API  └ WebSockets  └ Cloud Run blueprint
+Optional:                                                                        → Sprint 7 (release, security, Cloud Run, AI)
 ```
 
-**Milestones compared with the brief.** The project brief places the three milestones at weeks 4, 8, and 12. This plan puts them at the end of weeks **7**, **10**, and **14**, because user accounts with JWT are part of the core scope and Sprints 3 and 4 get an extra week each.
+**Milestones compared with the brief.** The project brief places the three milestones at weeks 4, 8, and 12. This plan puts them at the end of weeks **7**, **11**, and **14**, because user accounts with JWT are part of the core scope and several sprints get more than two weeks.
 
 | Milestone | Brief | This plan | What it proves |
 | --------- | ----- | --------- | -------------- |
-| 1 — Backend | Week 4 | End of Sprint 3 (week 7) | REST API with game rules, PostgreSQL, automated tests, CI |
-| 2 — Flutter application | Week 8 | End of Sprint 4 (week 10) | Two clients play one game against the local backend |
-| 3 — Cloud deployment | Week 12 | End of Sprint 6 (week 14) | Installed app plays against the cloud backend and database |
+| 1 — Backend | Week 4 | End of Sprint 4 week 1 (week 7) | REST API with game rules, PostgreSQL, automated tests, CI |
+| 2 — Flutter application | Week 8 | End of Sprint 5 (week 11) | Two clients play one game against the local Compose backend |
+| 3 — Cloud deployment | Week 12 | End of Sprint 6 (week 14) | Two clients play against the cloud backend and database; docs are complete. An installable build is optional (Sprint 7) |
 
 ## How to use tickets
 
@@ -74,12 +76,12 @@ Each ticket expands on **New here** (concept + **Docs & tutorials**), **Your tas
 
 ```text
 tictactoe/                          # your repository root
-  README.md                         # runbook: how to start everything
+  README.md                         # runbook: how to start everything (Sprint 1; polished in Sprint 6)
   .gitignore
   .env.example                      # copy to .env (never commit .env)
   docker-compose.yml                # db (Sprint 1), api (Sprint 5)
   .github/workflows/
-    backend-ci.yml                  # Sprint 3
+    backend-ci.yml                  # Sprint 4
   backend/
     requirements.txt
     Dockerfile                      # Sprint 5
@@ -110,8 +112,13 @@ tictactoe/                          # your repository root
       screens/                      # login, register, home, game, history, settings
       widgets/                      # board, status banner, error view
     test/
+    config/                         # cloud.json for --dart-define (optional Sprint 7)
   docs/
     design/                         # requirements, data model, API contract (Sprint 1)
+    architecture.md                 # Sprint 6 (extended in Sprint 7)
+    deployment.md                   # Sprint 6 (operations extended in Sprint 7)
+    deliverables.md                 # Sprint 6
+    demo.md                         # Sprint 6 (release rehearsal in Sprint 7)
     sprints/                        # this guide
 ```
 
@@ -159,17 +166,17 @@ From Sprint 5 onward you can also run the database and the API together with `do
 
 ## Cross-cutting decisions
 
-**Accounts and auth (from Sprint 2).** Players register with a username and password. The backend stores only a bcrypt **hash** of the password (via `pwdlib`). `POST /api/auth/login` returns a short-lived **JWT access token** signed with `JWT_SECRET`; the client sends it as `Authorization: Bearer <token>` on every request. There are no refresh tokens: when the token expires, the user logs in again. The Flutter app keeps the token in `shared_preferences` because that is the storage package in the course stack. That storage is **not encrypted**; a production app would use `flutter_secure_storage`. Sprint 6's security review asks you to write this trade-off down.
+**Accounts and auth (from Sprint 2).** Players register with a username and password. The backend stores only a bcrypt **hash** of the password (via `pwdlib`). `POST /api/auth/login` returns a short-lived **JWT access token** signed with `JWT_SECRET`; the client sends it as `Authorization: Bearer <token>` on every request. There are no refresh tokens: when the token expires, the user logs in again. The Flutter app keeps the token in `shared_preferences` because that is the storage package in the course stack. That storage is **not encrypted**; a production app would use `flutter_secure_storage`. The optional Sprint 7 security review (S7-06) asks you to write this trade-off down; the core Sprint 6 deliverables checklist (S6-12) also lists it as a known limitation.
 
 **Game identity and access (from Sprint 3).** Every game has a short, human-friendly 6-character `code` (for example `K7Q2MD`) that appears in URLs such as `/api/games/{code}`. The integer primary key never leaves the backend. Any logged-in user can view and join a game that is still `waiting`. Once a game has two players, only those two can view it or its moves; everybody else gets **`404 Not Found`**, as if the game did not exist. Only the player whose turn it is can submit a move.
 
 **The server is authoritative.** The client sends only `{"position": 4}`. The backend decides the symbol, checks the turn, checks the cell, writes the move, updates the board, and detects the result using `domain/rules.py`. A client can never send a whole board.
 
-**Updates by polling (from Sprint 4).** The Flutter game screen calls `GET /api/games/{code}` about every 2 seconds while the screen is open, and stops when the game is finished or the screen closes. WebSockets are a stretch spike (S4-S3), not core.
+**Updates by polling (from Sprint 5).** The Flutter game screen calls `GET /api/games/{code}` about every 2 seconds while the screen is open, and stops when the game is finished or the screen closes. WebSockets are a stretch spike (S5-S3), not core.
 
-**Configuration.** All settings come from environment variables read by `app/core/config.py` (pydantic-settings): `DATABASE_URL`, `JWT_SECRET`, `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `CORS_ORIGINS`, `APP_ENV`. Locally they come from `.env`; on Render they are set in the dashboard. The Flutter app gets its API URL from a platform default (Sprint 1), an optional saved override (Sprint 5), and `--dart-define=API_BASE_URL=...` for release builds (Sprint 6).
+**Configuration.** All settings come from environment variables read by `app/core/config.py` (pydantic-settings): `DATABASE_URL`, `JWT_SECRET`, `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `CORS_ORIGINS`, `APP_ENV`. Locally they come from `.env`; on Render they are set in the dashboard. The Flutter app gets its API URL from a platform default (Sprint 1), a saved override on the settings screen (Sprint 6), and optionally `--dart-define=API_BASE_URL=...` for release builds (Sprint 7).
 
-**Free-tier hosting.** Render's free web services sleep when idle and take a while to wake up, and Neon's free tier has storage and compute limits. Check the current limits and terms before you deploy. Sprint 6 adds friendly "server is waking up" handling in the app.
+**Free-tier hosting.** Render's free web services sleep when idle and take a while to wake up, and Neon's free tier has storage and compute limits. Check the current limits and terms before you deploy. The Sprint 6 demo guide includes warming up `/health` before the demo. Optional Sprint 7 adds friendly "server is waking up" handling in the app.
 
 ## When is a sprint "done"?
 
@@ -186,10 +193,11 @@ From Sprint 5 onward you can also run the database and the API together with `do
 | ------ | ----- | ------ |
 | 1 | 1–2 | Requirements, ER modelling, API contract design, Git hygiene, FastAPI basics, environment config, Docker Compose, Flutter project setup, HTTP from Dart |
 | 2 | 3–4 | SQLAlchemy 2 ORM, Alembic migrations, password hashing, JWT auth, FastAPI dependencies, pytest fixtures, pure-function unit testing |
-| 3 | 5–7 | Domain modelling, server-side validation, authorization, transactions and row locks, REST error design, API testing, GitHub Actions CI |
-| 4 | 8–10 | Flutter layering, Provider state management, Dio interceptors, forms, custom widgets, polling with timers, widget and unit tests |
-| 5 | 11–12 | Dockerfiles, multi-service Compose, production configuration, managed PostgreSQL, PaaS deployment, cloud smoke testing |
-| 6 | 13–14 | Build-time configuration, release builds, resilience to slow networks, security review, architecture and deployment docs, demoing |
+| 3 | 5–6 | Domain modelling, server-side validation, authorization, transactions and row locks, REST game API testing |
+| 4 | 7–8 | Read models and stats, REST error design, GitHub Actions CI, Flutter layering, Provider, Dio interceptors, forms |
+| 5 | 9–11 | Dockerfiles, multi-service Compose, custom widgets, polling with timers, widget and provider tests, two-client demos |
+| 6 | 12–14 | Production configuration, managed PostgreSQL, PaaS deployment, cloud smoke testing, run-time client settings, architecture and deployment docs, deliverables and demos |
+| 7 (optional) | 15–16 | Build-time configuration, release builds, resilience to slow networks, security review, operations docs, tagging a release |
 
 ## Start here
 
